@@ -37,6 +37,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +62,9 @@ import com.example.data.model.Category
 import com.example.data.model.Currency
 import com.example.ui.components.AddEditExpenseDialog
 import com.example.ui.components.ExpenseItemCard
+import com.example.ui.components.MonthSelectorHeader
 import com.example.ui.viewmodel.TransactionsUiState
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -70,7 +77,12 @@ fun TransactionsScreen(
     onUpdateExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
     formatCurrency: (Double) -> String,
-    onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> }
+    onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> },
+    onReinsertExpense: (ExpenseEntity) -> Unit = {},
+    onPreviousMonth: () -> Unit = {},
+    onNextMonth: () -> Unit = {},
+    onResetCurrentMonth: () -> Unit = {},
+    onSelectMonth: (year: Int, month: Int) -> Unit = { _, _ -> }
 ) {
     if (uiState.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -94,6 +106,8 @@ fun TransactionsScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var expenseToEdit by remember { mutableStateOf<ExpenseEntity?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     val scopedExpenses = remember(allExpenses, selectedYear, selectedMonth, showAllDates) {
         if (showAllDates) {
@@ -152,6 +166,7 @@ fun TransactionsScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
@@ -165,8 +180,8 @@ fun TransactionsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add Expense")
-                    Text("Add Expense", fontWeight = FontWeight.Bold)
+                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add Transaction")
+                    Text("Add Transaction", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -247,6 +262,21 @@ fun TransactionsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            if (!showAllDates) {
+                item {
+                    MonthSelectorHeader(
+                        currentYear = selectedYear,
+                        currentMonth = selectedMonth,
+                        monthTitle = monthTitle,
+                        onPrevious = onPreviousMonth,
+                        onNext = onNextMonth,
+                        onResetCurrentMonth = onResetCurrentMonth,
+                        onSelectMonth = onSelectMonth
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
 
             item {
@@ -435,7 +465,19 @@ fun TransactionsScreen(
                             expense = item,
                             formatCurrency = formatCurrency,
                             onEdit = { expenseToEdit = it },
-                            onDelete = { onDeleteExpense(it) },
+                            onDelete = { expense ->
+                                onDeleteExpense(expense)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Transaction deleted",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        onReinsertExpense(expense)
+                                    }
+                                }
+                            },
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
@@ -479,9 +521,19 @@ fun TransactionsScreen(
                 onUpdateExpense(updated)
                 expenseToEdit = null
             },
-            onDelete = {
-                onDeleteExpense(it)
+            onDelete = { expense ->
+                onDeleteExpense(expense)
                 expenseToEdit = null
+                scope.launch {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Transaction deleted",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onReinsertExpense(expense)
+                    }
+                }
             },
             onAddCustomCategory = onAddCustomCategory
         )

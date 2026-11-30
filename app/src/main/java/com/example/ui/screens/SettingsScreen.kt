@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.RecurringExpenseEntity
 import com.example.data.model.AvailableCurrencies
@@ -85,6 +86,7 @@ fun SettingsScreen(
     onCurrencyChange: (Currency) -> Unit,
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit,
     onSeedDemoData: () -> Unit,
+    onDeleteCustomCategory: (String) -> Unit = {},
     onClearAllData: () -> Unit,
     onAddRecurring: (title: String, amount: Double, category: Category, frequency: String, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
     onUpdateRecurring: (RecurringExpenseEntity) -> Unit = {},
@@ -113,10 +115,12 @@ fun SettingsScreen(
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showCurrencyLockedDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showSeedConfirm by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showExportCsvDialog by remember { mutableStateOf(false) }
     var showRecurringDialog by remember { mutableStateOf(false) }
     var showIncomeDialog by remember { mutableStateOf(false) }
+    var categoryToDelete by remember { mutableStateOf<Category?>(null) }
     var incomeInput by remember { mutableStateOf(uiState.monthlyIncome.toString()) }
     var alertPctInput by remember { mutableStateOf(uiState.dailyAlertPercentage.toString()) }
 
@@ -478,7 +482,16 @@ fun SettingsScreen(
                                     Text(
                                         text = cat.name,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteForever,
+                                        contentDescription = "Delete ${cat.name}",
+                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable { categoryToDelete = cat }
                                     )
                                 }
                             }
@@ -592,7 +605,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { onSeedDemoData() }
+                                .clickable { showSeedConfirm = true }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -769,6 +782,12 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 18.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
                         )
                     }
                 }
@@ -1009,6 +1028,29 @@ fun SettingsScreen(
         )
     }
 
+    if (showSeedConfirm) {
+        AlertDialog(
+            onDismissRequest = { showSeedConfirm = false },
+            title = { Text("Load Sample Transactions?") },
+            text = { Text("This adds sample transactions to your data for testing charts and features. Your existing data will not be affected.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSeedConfirm = false
+                        onSeedDemoData()
+                    }
+                ) {
+                    Text("Load Samples", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSeedConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
@@ -1054,6 +1096,29 @@ fun SettingsScreen(
             onUpdateRecurring = onUpdateRecurring,
             onDeleteRecurring = onDeleteRecurring,
             formatCurrency = formatCurrency
+        )
+    }
+
+    if (categoryToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { categoryToDelete = null },
+            title = { Text("Delete ${categoryToDelete!!.name}?") },
+            text = { Text("This category will be removed. Transactions already using it will keep their category label.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteCustomCategory(categoryToDelete!!.id)
+                        categoryToDelete = null
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { categoryToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }

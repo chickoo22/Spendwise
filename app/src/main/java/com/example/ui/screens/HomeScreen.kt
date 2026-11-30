@@ -40,12 +40,17 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +70,11 @@ import com.example.ui.components.ExpenseItemCard
 import com.example.ui.components.MonthSelectorHeader
 import com.example.ui.components.MonthlyHeroSummaryCard
 import com.example.ui.viewmodel.HomeUiState
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -84,7 +94,9 @@ fun HomeScreen(
     overallBudgetSummary: com.example.data.model.OverallBudgetSummary? = null,
     onNavigateToBudgets: () -> Unit = {},
     onNavigateToRecurring: () -> Unit = {},
-    onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> }
+    onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> },
+    onReinsertExpense: (ExpenseEntity) -> Unit = {},
+    onSelectMonth: (year: Int, month: Int) -> Unit = { _, _ -> }
 ) {
     val analytics = uiState.analytics
     val expenses = uiState.expenses
@@ -96,6 +108,8 @@ fun HomeScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var expenseToEdit by remember { mutableStateOf<ExpenseEntity?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val upcomingRecurring = remember(recurringExpenses) {
         val sevenDaysFromNow = System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000
         recurringExpenses
@@ -104,6 +118,7 @@ fun HomeScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (!uiState.isLoading) {
                 FloatingActionButton(
@@ -118,8 +133,8 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Expense")
-                        Text("Add Expense", fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Transaction")
+                        Text("Add Transaction", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -204,7 +219,8 @@ fun HomeScreen(
                     monthTitle = analytics.monthTitle,
                     onPrevious = onPreviousMonth,
                     onNext = onNextMonth,
-                    onResetCurrentMonth = onResetCurrentMonth
+                    onResetCurrentMonth = onResetCurrentMonth,
+                    onSelectMonth = onSelectMonth
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -510,7 +526,7 @@ fun HomeScreen(
                                 .testTag("filter_chip_all")
                         ) {
                             Text(
-                                text = "All (${expenses.size})",
+                                text = "All (${uiState.totalExpenseCount})",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isAllSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -619,20 +635,61 @@ fun HomeScreen(
                                 onClick = { showAddDialog = true },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Add Expense Now")
+                                Text("Add Transaction")
                             }
                         }
                     }
                 }
             } else {
-                items(expenses, key = { it.id }) { item ->
-                    ExpenseItemCard(
-                        expense = item,
-                        formatCurrency = formatCurrency,
-                        onEdit = { expenseToEdit = it },
-                        onDelete = { onDeleteExpense(it) },
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                val groupedExpenses = remember(expenses) {
+                    val today = Calendar.getInstance()
+                    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+                    val sdf = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+                    val cal = Calendar.getInstance()
+
+                    expenses.sortedByDescending { it.timestamp }.groupBy { expense ->
+                        cal.timeInMillis = expense.timestamp
+                        when {
+                            cal.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                                cal.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> "Today"
+                            cal.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
+                                cal.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR) -> "Yesterday"
+                            else -> sdf.format(Date(expense.timestamp))
+                        }
+                    }
+                }
+
+                groupedExpenses.forEach { (dateLabel, dayExpenses) ->
+                    item(key = "header_$dateLabel") {
+                        Text(
+                            text = dateLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(dayExpenses, key = { it.id }) { item ->
+                        ExpenseItemCard(
+                            expense = item,
+                            formatCurrency = formatCurrency,
+                            onEdit = { expenseToEdit = it },
+                            onDelete = { expense ->
+                                onDeleteExpense(expense)
+                                scope.launch {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = "Transaction deleted",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        onReinsertExpense(expense)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
                 }
             }
             }
@@ -647,6 +704,13 @@ fun HomeScreen(
             onDismiss = { showAddDialog = false },
             onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome ->
                 onAddExpense(title, amount, category, timestamp, paymentMethod, notes, isIncome)
+                showAddDialog = false
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = "Transaction added",
+                        duration = SnackbarDuration.Short
+                    )
+                }
             },
             onAddCustomCategory = onAddCustomCategory
         )
@@ -673,10 +737,26 @@ fun HomeScreen(
                 )
                 onUpdateExpense(updated)
                 expenseToEdit = null
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = "Transaction updated",
+                        duration = SnackbarDuration.Short
+                    )
+                }
             },
-            onDelete = {
-                onDeleteExpense(it)
+            onDelete = { expense ->
+                onDeleteExpense(expense)
                 expenseToEdit = null
+                scope.launch {
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Transaction deleted",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onReinsertExpense(expense)
+                    }
+                }
             },
             onAddCustomCategory = onAddCustomCategory
         )

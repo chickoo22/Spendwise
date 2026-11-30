@@ -97,6 +97,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun deleteCustomCategory(id: String) {
+        viewModelScope.launch {
+            repository.deleteCustomCategory(id)
+        }
+    }
+
     fun seedDemoTransactions() {
         viewModelScope.launch {
             repository.seedStarterExpensesIfEmpty()

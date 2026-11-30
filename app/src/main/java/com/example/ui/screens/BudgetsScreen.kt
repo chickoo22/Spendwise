@@ -59,6 +59,7 @@ fun BudgetsScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onResetCurrentMonth: () -> Unit,
+    onSelectMonth: (year: Int, month: Int) -> Unit = { _, _ -> },
     onSetCategoryBudget: (categoryId: String, limit: Double) -> Unit,
     onRemoveCategoryBudget: (categoryId: String) -> Unit,
     formatCurrency: (Double) -> String
@@ -141,7 +142,8 @@ fun BudgetsScreen(
                     monthTitle = monthTitle,
                     onPrevious = onPreviousMonth,
                     onNext = onNextMonth,
-                    onResetCurrentMonth = onResetCurrentMonth
+                    onResetCurrentMonth = onResetCurrentMonth,
+                    onSelectMonth = onSelectMonth
                 )
                 Spacer(modifier = Modifier.height(16.dp))
             }

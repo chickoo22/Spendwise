@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -60,7 +59,6 @@ fun ExpenseItemCard(
     modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()) }
     val formattedDate = remember(expense.timestamp) { dateFormat.format(Date(expense.timestamp)) }
@@ -226,7 +224,7 @@ fun ExpenseItemCard(
                             },
                             onClick = {
                                 showMenu = false
-                                showDeleteConfirm = true
+                                onDelete(expense)
                             },
                             modifier = Modifier.testTag("menu_delete_${expense.id}")
                         )
@@ -236,29 +234,4 @@ fun ExpenseItemCard(
         }
     }
 
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete Expense?") },
-            text = { Text("Are you sure you want to permanently delete \"${expense.title}\" for ${formatCurrency(expense.amount)}?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete(expense)
-                    },
-                    modifier = Modifier.testTag("confirm_delete_button")
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteConfirm = false }
-                ) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
 }

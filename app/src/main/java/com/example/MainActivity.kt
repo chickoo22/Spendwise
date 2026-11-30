@@ -397,7 +397,7 @@ fun SpendWiseApp() {
                                 }
                             },
                             formatCurrency = { homeViewModel.formatCurrency(it) },
-                            overallBudgetSummary = null,
+                            overallBudgetSummary = uiState.overallBudgetSummary,
                             onNavigateToBudgets = {
                                 navController.navigate(Route.Budgets.route) {
                                     popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -414,7 +414,9 @@ fun SpendWiseApp() {
                             },
                             onAddCustomCategory = { name, icon, color ->
                                 settingsViewModel.addCustomCategory(name, icon, color)
-                            }
+                            },
+                            onReinsertExpense = { homeViewModel.reinsertExpense(it) },
+                            onSelectMonth = { y, m -> homeViewModel.setMonth(y, m) }
                         )
 
                         if (uiState.sharedParsedExpense != null) {
@@ -441,6 +443,7 @@ fun SpendWiseApp() {
                             onPreviousMonth = { budgetViewModel.prevMonth() },
                             onNextMonth = { budgetViewModel.nextMonth() },
                             onResetCurrentMonth = { budgetViewModel.resetToCurrentMonth() },
+                            onSelectMonth = { y, m -> budgetViewModel.setMonth(y, m) },
                             onSetCategoryBudget = { catId, limit ->
                                 budgetViewModel.setCategoryBudget(catId, limit)
                             },
@@ -479,7 +482,12 @@ fun SpendWiseApp() {
                             formatCurrency = { transactionsViewModel.formatCurrency(it) },
                             onAddCustomCategory = { name, icon, color ->
                                 settingsViewModel.addCustomCategory(name, icon, color)
-                            }
+                            },
+                            onReinsertExpense = { transactionsViewModel.reinsertExpense(it) },
+                            onPreviousMonth = { transactionsViewModel.prevMonth() },
+                            onNextMonth = { transactionsViewModel.nextMonth() },
+                            onResetCurrentMonth = { transactionsViewModel.resetToCurrentMonth() },
+                            onSelectMonth = { y, m -> transactionsViewModel.setMonth(y, m) }
                         )
                     }
 
@@ -498,6 +506,7 @@ fun SpendWiseApp() {
                                 settingsViewModelNav.addCustomCategory(name, icon, color)
                             },
                             onSeedDemoData = { settingsViewModelNav.seedDemoTransactions() },
+                            onDeleteCustomCategory = { settingsViewModelNav.deleteCustomCategory(it) },
                             onClearAllData = { settingsViewModelNav.clearAllData() },
                             onAddRecurring = { title, amt, cat, freq, payMethod, notes, isIncome ->
                                 settingsViewModelNav.addRecurringExpense(title, amt, cat, freq, payMethod, notes, isIncome)

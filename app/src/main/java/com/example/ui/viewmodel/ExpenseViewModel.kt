@@ -192,6 +192,12 @@ abstract class ExpenseViewModel(
         }
     }
 
+    fun reinsertExpense(expense: ExpenseEntity) {
+        viewModelScope.launch {
+            repository.insertExpense(expense)
+        }
+    }
+
     fun deleteExpenseById(id: Long) {
         viewModelScope.launch {
             repository.deleteExpenseById(id)

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Card
@@ -114,11 +115,49 @@ fun AnalyticsScreen(
                     monthTitle = analytics.monthTitle,
                     onPrevious = onPreviousMonth,
                     onNext = onNextMonth,
-                    onResetCurrentMonth = onResetCurrentMonth
+                    onResetCurrentMonth = onResetCurrentMonth,
+                    onSelectMonth = onSelectMonth
                 )
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
+            if (analytics.transactionCount == 0) {
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BarChart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "No data for ${analytics.monthTitle}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Start adding expenses to see spending insights and charts",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
             item {
                 InteractiveCategoryDonutChart(
                     categoryBreakdowns = analytics.categoryBreakdowns,
@@ -408,6 +447,7 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
