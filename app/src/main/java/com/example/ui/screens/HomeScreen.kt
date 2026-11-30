@@ -64,15 +64,11 @@ import com.example.ui.components.AddEditExpenseDialog
 import com.example.ui.components.ExpenseItemCard
 import com.example.ui.components.MonthSelectorHeader
 import com.example.ui.components.MonthlyHeroSummaryCard
+import com.example.ui.viewmodel.HomeUiState
 
 @Composable
 fun HomeScreen(
-    analytics: MonthlyAnalytics,
-    expenses: List<ExpenseEntity>,
-    currentCurrency: Currency,
-    availableCategories: List<Category>,
-    selectedYear: Int,
-    selectedMonth: Int,
+    uiState: HomeUiState,
     searchQuery: String,
     selectedCategoryFilter: String?,
     onSearchQueryChange: (String) -> Unit,
@@ -87,10 +83,17 @@ fun HomeScreen(
     formatCurrency: (Double) -> String,
     overallBudgetSummary: com.example.data.model.OverallBudgetSummary? = null,
     onNavigateToBudgets: () -> Unit = {},
-    recurringExpenses: List<RecurringExpenseEntity> = emptyList(),
     onNavigateToRecurring: () -> Unit = {},
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> }
 ) {
+    val analytics = uiState.analytics
+    val expenses = uiState.expenses
+    val currentCurrency = uiState.currentCurrency
+    val availableCategories = uiState.availableCategories
+    val selectedYear = uiState.selectedYear
+    val selectedMonth = uiState.selectedMonth
+    val recurringExpenses = uiState.recurringExpenses
+
     var showAddDialog by remember { mutableStateOf(false) }
     var expenseToEdit by remember { mutableStateOf<ExpenseEntity?>(null) }
     val upcomingRecurring = remember(recurringExpenses) {
@@ -102,32 +105,45 @@ fun HomeScreen(
 
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.testTag("add_expense_fab")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            if (!uiState.isLoading) {
+                FloatingActionButton(
+                    onClick = { showAddDialog = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.testTag("add_expense_fab")
                 ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add Expense")
-                    Text("Add Expense", fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Expense")
+                        Text("Add Expense", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .testTag("home_screen_content"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
-        ) {
-            // App Title & Currency Quick Badge
+        if (uiState.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .testTag("home_screen_content"),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
+            ) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -148,7 +164,6 @@ fun HomeScreen(
                         )
                     }
 
-                    // Selected currency button - Banking style badge
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -182,7 +197,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Month Selector Header
             item {
                 MonthSelectorHeader(
                     currentYear = selectedYear,
@@ -196,7 +210,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Monthly Hero Summary Card
             item {
                 MonthlyHeroSummaryCard(
                     analytics = analytics,
@@ -206,7 +219,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Quick Budget Health Preview Card
             if (overallBudgetSummary != null && overallBudgetSummary.budgetedCategoryCount > 0) {
                 item {
                     val isExceeded = overallBudgetSummary.totalRemaining < 0
@@ -445,7 +457,6 @@ fun HomeScreen(
                 }
             }
 
-            // Search and Category Filter Row
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -484,7 +495,6 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Category Filter Chips
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -546,7 +556,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Transactions Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -569,7 +578,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Expense Items or Empty State
             if (expenses.isEmpty()) {
                 item {
                     Surface(
@@ -627,10 +635,10 @@ fun HomeScreen(
                     )
                 }
             }
+            }
         }
     }
 
-    // Add Transaction Dialog
     if (showAddDialog) {
         AddEditExpenseDialog(
             existingExpense = null,
@@ -644,7 +652,6 @@ fun HomeScreen(
         )
     }
 
-    // Edit Transaction Dialog
     if (expenseToEdit != null) {
         AddEditExpenseDialog(
             existingExpense = expenseToEdit,

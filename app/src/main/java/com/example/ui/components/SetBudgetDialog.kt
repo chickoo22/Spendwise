@@ -84,7 +84,6 @@ fun SetBudgetDialog(
             Column(
                 modifier = Modifier.padding(24.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -134,7 +133,6 @@ fun SetBudgetDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Helpful Context: Current spending in this category
                 if (currentProgress != null) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -163,7 +161,6 @@ fun SetBudgetDialog(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // Limit Text Field
                 OutlinedTextField(
                     value = limitText,
                     onValueChange = {
@@ -193,7 +190,6 @@ fun SetBudgetDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Quick Presets
                 Text(
                     text = "Quick Presets",
                     style = MaterialTheme.typography.labelSmall,
@@ -230,7 +226,6 @@ fun SetBudgetDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Action buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

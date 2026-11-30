@@ -15,9 +15,6 @@ object CsvExporter {
 
     private const val CSV_HEADER = "ID,Date,Time,Title,Amount,Currency,Category,Payment Method,Notes"
 
-    /**
-     * Converts a list of ExpenseEntity into RFC-4180 standard CSV format.
-     */
     fun generateCsvContent(expenses: List<ExpenseEntity>, currencyCode: String): String {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -45,11 +42,6 @@ object CsvExporter {
         return sb.toString()
     }
 
-    /**
-     * Escapes a single CSV value according to RFC-4180 rules.
-     * Encloses the string in quotes if it contains commas, quotes, or newlines,
-     * doubles existing double-quotes, and neutralizes spreadsheet formulas.
-     */
     fun escapeCsv(value: String): String {
         val trimmed = value.trim()
         val safeValue = if (trimmed.startsWith("=") || trimmed.startsWith("+") ||
@@ -70,9 +62,6 @@ object CsvExporter {
         }
     }
 
-    /**
-     * Writes the CSV string into a user-selected document Uri (Storage Access Framework).
-     */
     fun writeCsvToUri(context: Context, uri: Uri, content: String): Boolean {
         return try {
             context.contentResolver.openOutputStream(uri)?.use { outputStream ->
@@ -86,32 +75,25 @@ object CsvExporter {
         }
     }
 
-    /**
-     * Saves CSV content to cacheDir/exports/ and returns a shareable content:// Uri via FileProvider.
-     */
     fun createShareableCsvUri(context: Context, filename: String, content: String): Uri? {
-        return try {
-            val exportDir = File(context.cacheDir, "exports")
-            if (!exportDir.exists()) {
-                exportDir.mkdirs()
-            }
-            val file = File(exportDir, filename)
-            FileOutputStream(file).use { fos ->
-                fos.write(content.toByteArray(Charsets.UTF_8))
-                fos.flush()
-            }
+        val exportDir = File(context.cacheDir, "exports")
+        if (!exportDir.exists()) {
+            exportDir.mkdirs()
+        }
+        val file = File(exportDir, filename)
+        FileOutputStream(file).use { fos ->
+            fos.write(content.toByteArray(Charsets.UTF_8))
+            fos.flush()
+        }
 
-            val authority = "${context.packageName}.fileprovider"
+        val authority = "${context.packageName}.fileprovider"
+        return try {
             FileProvider.getUriForFile(context, authority, file)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
+        } catch (_: Exception) {
+            Uri.fromFile(file)
         }
     }
 
-    /**
-     * Launches the system share sheet with the generated CSV file.
-     */
     fun shareCsvFile(context: Context, uri: Uri, title: String) {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"

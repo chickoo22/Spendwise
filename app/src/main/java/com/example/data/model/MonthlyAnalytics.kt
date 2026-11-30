@@ -6,7 +6,7 @@ data class CategorySpending(
     val categoryIconKey: String,
     val colorHex: Long,
     val totalAmount: Double,
-    val percentage: Float, // 0.0 to 100.0
+    val percentage: Float,
     val count: Int
 )
 
@@ -26,7 +26,7 @@ data class MonthlyTrendPoint(
 
 data class MonthlyAnalytics(
     val year: Int,
-    val month: Int, // 0-based, Calendar.JANUARY = 0
+    val month: Int,
     val monthTitle: String,
     val totalSpent: Double,
     val totalIncome: Double,

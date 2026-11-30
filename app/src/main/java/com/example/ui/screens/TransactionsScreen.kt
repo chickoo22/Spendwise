@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -56,6 +57,7 @@ import com.example.data.model.Category
 import com.example.data.model.Currency
 import com.example.ui.components.AddEditExpenseDialog
 import com.example.ui.components.ExpenseItemCard
+import com.example.ui.viewmodel.TransactionsUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -63,18 +65,27 @@ import java.util.Locale
 
 @Composable
 fun TransactionsScreen(
-    allExpenses: List<ExpenseEntity>,
-    currentCurrency: Currency,
-    availableCategories: List<Category>,
-    selectedYear: Int = 2026,
-    selectedMonth: Int = 0,
-    monthTitle: String = "",
+    uiState: TransactionsUiState,
     onAddExpense: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit,
     onUpdateExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
     formatCurrency: (Double) -> String,
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> }
 ) {
+    if (uiState.isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    val allExpenses = uiState.allExpenses
+    val currentCurrency = uiState.currentCurrency
+    val availableCategories = uiState.availableCategories
+    val selectedYear = uiState.selectedYear
+    val selectedMonth = uiState.selectedMonth
+    val monthTitle = uiState.monthTitle
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryId by remember { mutableStateOf<String?>(null) }
     var sortOption by remember { mutableIntStateOf(0) } // 0: Newest, 1: Oldest, 2: Highest Amount, 3: Lowest Amount
@@ -84,7 +95,6 @@ fun TransactionsScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var expenseToEdit by remember { mutableStateOf<ExpenseEntity?>(null) }
 
-    // Filter and Sort
     val scopedExpenses = remember(allExpenses, selectedYear, selectedMonth, showAllDates) {
         if (showAllDates) {
             allExpenses
@@ -117,7 +127,6 @@ fun TransactionsScreen(
         }
     }
 
-    // Group by Date header
     val groupedExpenses = remember(filteredList) {
         val cal = Calendar.getInstance()
         val todayYear = cal.get(Calendar.YEAR)
@@ -169,7 +178,6 @@ fun TransactionsScreen(
                 .testTag("transactions_screen_content"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
         ) {
-            // Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -195,7 +203,6 @@ fun TransactionsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
 
-                        // Sort button with dropdown
                         Box {
                             OutlinedButton(
                                 onClick = { showSortMenu = true },
@@ -277,7 +284,6 @@ fun TransactionsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Search Bar
             item {
                 OutlinedTextField(
                     value = searchQuery,
@@ -303,7 +309,6 @@ fun TransactionsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Categories Filter row
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -364,7 +369,6 @@ fun TransactionsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Grouped items
             if (filteredList.isEmpty()) {
                 item {
                     Surface(

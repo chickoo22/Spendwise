@@ -21,9 +21,8 @@ data class ExpenseEntity(
     val categoryIcon: String,
     val categoryColor: Long,
     val timestamp: Long = System.currentTimeMillis(),
-    val paymentMethod: String = "UPI", // UPI, Transfer, Cash, Card
+    val paymentMethod: String = "UPI",
     val notes: String = "",
     val isIncome: Boolean = false,
-    /** Identifies an automatically generated recurring occurrence, if any. */
     val recurringSourceId: Long? = null
 )

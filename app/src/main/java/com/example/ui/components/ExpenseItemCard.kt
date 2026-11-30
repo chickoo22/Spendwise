@@ -83,7 +83,6 @@ fun ExpenseItemCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Category Icon with tinted background
             val categoryColor = Color(expense.categoryColor)
             Box(
                 modifier = Modifier
@@ -102,7 +101,6 @@ fun ExpenseItemCard(
 
             Spacer(modifier = Modifier.width(14.dp))
 
-            // Main Info: Title, Category & Payment, Date
             Column(
                 modifier = Modifier.weight(1f)
             ) {
@@ -167,7 +165,6 @@ fun ExpenseItemCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Amount & More Action Menu
             Column(
                 horizontalAlignment = Alignment.End
             ) {

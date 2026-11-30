@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -35,19 +34,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.lifecycle.lifecycleScope
 import androidx.core.content.ContextCompat
-import com.example.data.local.AppDatabase
-import com.example.data.repository.ExpenseRepository
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.data.local.AppSettingsManager
 import com.example.ui.components.SmartParseExpenseDialog
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.BudgetsScreen
@@ -57,33 +62,24 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TransactionsScreen
 import com.example.ui.screens.WalkthroughScreen
 import com.example.ui.theme.SpendWiseTheme
-import com.example.ui.viewmodel.ExpenseViewModel
-import com.example.ui.viewmodel.ExpenseViewModelFactory
+import androidx.fragment.app.FragmentActivity
+import dagger.hilt.android.AndroidEntryPoint
 
-class MainActivity : ComponentActivity() {
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
 
     private companion object {
-        const val APP_LOCK_PREFS = "spendwise_prefs"
-        const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
         const val DEVICE_CREDENTIAL_REQUEST = 741
     }
 
-    private val appLockPrefs by lazy { getSharedPreferences(APP_LOCK_PREFS, Context.MODE_PRIVATE) }
+    @javax.inject.Inject
+    lateinit var appSettingsManager: AppSettingsManager
+
     private var sessionUnlocked = false
     private var authenticationInProgress = false
     private var waitingForDeviceCredential = false
 
-    private val viewModel: ExpenseViewModel by viewModels {
-        val database = AppDatabase.getDatabase(applicationContext)
-        val repository = ExpenseRepository(
-            expenseDao = database.expenseDao(),
-            userSettingDao = database.userSettingDao(),
-            categoryDao = database.categoryDao(),
-            categoryBudgetDao = database.categoryBudgetDao(),
-            recurringExpenseDao = database.recurringExpenseDao()
-        )
-        ExpenseViewModelFactory(application, repository)
-    }
+    private val homeViewModel: com.example.ui.viewmodel.HomeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,15 +89,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SpendWiseTheme {
-                SpendWiseApp(viewModel = viewModel)
+                SpendWiseApp()
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (appLockPrefs.getBoolean(KEY_APP_LOCK_ENABLED, false) && !sessionUnlocked) {
-            requestAppUnlock()
+        lifecycleScope.launch {
+            val isEnabled = appSettingsManager.appLockEnabledFlow.first()
+            if (isEnabled && !sessionUnlocked) {
+                requestAppUnlock()
+            }
         }
     }
 
@@ -131,7 +130,7 @@ class MainActivity : ComponentActivity() {
     private fun handleSharedIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
-                viewModel.onWhatsAppTextShared(sharedText)
+                homeViewModel.onWhatsAppTextShared(sharedText)
             }
         }
     }
@@ -211,41 +210,35 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun disableUnavailableAppLock() {
-        appLockPrefs.edit().putBoolean(KEY_APP_LOCK_ENABLED, false).apply()
+        lifecycleScope.launch {
+            appSettingsManager.setAppLockEnabled(false)
+        }
         sessionUnlocked = true
     }
 }
 
+sealed class Route(val route: String) {
+    object Home : Route("home")
+    object Budgets : Route("budgets")
+    object Analytics : Route("analytics")
+    object Transactions : Route("transactions")
+    object Settings : Route("settings")
+}
+
 @Composable
-fun SpendWiseApp(viewModel: ExpenseViewModel) {
+fun SpendWiseApp() {
     val context = LocalContext.current
-    val isOnboarded by viewModel.isOnboarded.collectAsStateWithLifecycle()
-    val currentCurrency by viewModel.currentCurrency.collectAsStateWithLifecycle()
-    val analytics by viewModel.monthlyAnalytics.collectAsStateWithLifecycle()
-    val allExpenses by viewModel.allExpenses.collectAsStateWithLifecycle()
-    val filteredExpenses by viewModel.filteredExpenses.collectAsStateWithLifecycle()
-    val customCategories by viewModel.customCategories.collectAsStateWithLifecycle()
-    val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
-    val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val categoryFilter by viewModel.selectedCategoryFilter.collectAsStateWithLifecycle()
-    val budgetProgressList by viewModel.categoryBudgetProgressList.collectAsStateWithLifecycle()
-    val overallBudgetSummary by viewModel.overallBudgetSummary.collectAsStateWithLifecycle()
-    val recurringList by viewModel.allRecurringExpenses.collectAsStateWithLifecycle()
-    val sharedParsedExpense by viewModel.sharedParsedExpense.collectAsStateWithLifecycle()
-    val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
+    
+    val settingsViewModel: com.example.ui.viewmodel.SettingsViewModel = hiltViewModel()
+    val uiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val isDeviceSecure = (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
-
-    var currentTab by remember { mutableIntStateOf(0) } // 0: Home, 1: Budgets, 2: Analytics, 3: Transactions, 4: Settings
-
-    // If on a secondary tab, Back button returns to Dashboard
-    BackHandler(enabled = currentTab != 0) {
-        currentTab = 0
-    }
-
-    when (isOnboarded) {
+    
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    
+    when (uiState.isOnboarded) {
         null -> {
-            // Initial check in progress
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -262,7 +255,7 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
             } else {
                 CurrencyOnboardingScreen(
                     onCurrencySelected = { currency, seedDemoData ->
-                        viewModel.completeOnboardingWithCurrency(currency, seedDemoData)
+                        settingsViewModel.completeOnboardingWithCurrency(currency, seedDemoData)
                     }
                 )
             }
@@ -277,11 +270,17 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
                         tonalElevation = 6.dp
                     ) {
                         NavigationBarItem(
-                            selected = currentTab == 0,
-                            onClick = { currentTab = 0 },
+                            selected = currentRoute == Route.Home.route || currentRoute == null,
+                            onClick = { 
+                                navController.navigate(Route.Home.route) { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
                             icon = {
                                 Icon(
-                                    imageVector = if (currentTab == 0) Icons.Filled.Home else Icons.Outlined.Home,
+                                    imageVector = if (currentRoute == Route.Home.route || currentRoute == null) Icons.Filled.Home else Icons.Outlined.Home,
                                     contentDescription = "Home"
                                 )
                             },
@@ -290,11 +289,17 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
                         )
 
                         NavigationBarItem(
-                            selected = currentTab == 1,
-                            onClick = { currentTab = 1 },
+                            selected = currentRoute == Route.Budgets.route,
+                            onClick = { 
+                                navController.navigate(Route.Budgets.route) { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
                             icon = {
                                 Icon(
-                                    imageVector = if (currentTab == 1) Icons.Filled.Savings else Icons.Outlined.Savings,
+                                    imageVector = if (currentRoute == Route.Budgets.route) Icons.Filled.Savings else Icons.Outlined.Savings,
                                     contentDescription = "Budgets"
                                 )
                             },
@@ -303,11 +308,17 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
                         )
 
                         NavigationBarItem(
-                            selected = currentTab == 2,
-                            onClick = { currentTab = 2 },
+                            selected = currentRoute == Route.Analytics.route,
+                            onClick = { 
+                                navController.navigate(Route.Analytics.route) { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
                             icon = {
                                 Icon(
-                                    imageVector = if (currentTab == 2) Icons.Filled.BarChart else Icons.Outlined.BarChart,
+                                    imageVector = if (currentRoute == Route.Analytics.route) Icons.Filled.BarChart else Icons.Outlined.BarChart,
                                     contentDescription = "Insights"
                                 )
                             },
@@ -316,11 +327,17 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
                         )
 
                         NavigationBarItem(
-                            selected = currentTab == 3,
-                            onClick = { currentTab = 3 },
+                            selected = currentRoute == Route.Transactions.route,
+                            onClick = { 
+                                navController.navigate(Route.Transactions.route) { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
                             icon = {
                                 Icon(
-                                    imageVector = if (currentTab == 3) Icons.Filled.ReceiptLong else Icons.Outlined.ReceiptLong,
+                                    imageVector = if (currentRoute == Route.Transactions.route) Icons.Filled.ReceiptLong else Icons.Outlined.ReceiptLong,
                                     contentDescription = "Transactions"
                                 )
                             },
@@ -329,11 +346,17 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
                         )
 
                         NavigationBarItem(
-                            selected = currentTab == 4,
-                            onClick = { currentTab = 4 },
+                            selected = currentRoute == Route.Settings.route,
+                            onClick = { 
+                                navController.navigate(Route.Settings.route) { 
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true 
+                                } 
+                            },
                             icon = {
                                 Icon(
-                                    imageVector = if (currentTab == 4) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                    imageVector = if (currentRoute == Route.Settings.route) Icons.Filled.Settings else Icons.Outlined.Settings,
                                     contentDescription = "Settings"
                                 )
                             },
@@ -343,129 +366,150 @@ fun SpendWiseApp(viewModel: ExpenseViewModel) {
                     }
                 }
             ) { innerPadding ->
-                Box(modifier = Modifier.padding(innerPadding)) {
-                    when (currentTab) {
-                        0 -> HomeScreen(
-                            analytics = analytics,
-                            expenses = filteredExpenses,
-                            currentCurrency = currentCurrency,
-                            availableCategories = com.example.data.model.Category.defaultCategories + customCategories,
-                            selectedYear = selectedYear,
-                            selectedMonth = selectedMonth,
-                            searchQuery = searchQuery,
-                            selectedCategoryFilter = categoryFilter,
-                            onSearchQueryChange = { viewModel.searchQuery.value = it },
-                            onCategoryFilterChange = { viewModel.selectedCategoryFilter.value = it },
-                            onPreviousMonth = { viewModel.prevMonth() },
-                            onNextMonth = { viewModel.nextMonth() },
-                            onResetCurrentMonth = { viewModel.resetToCurrentMonth() },
+                NavHost(
+                    navController = navController,
+                    startDestination = Route.Home.route,
+                    modifier = Modifier.padding(innerPadding)
+                ) {
+                    composable(Route.Home.route) {
+                        val homeViewModel: com.example.ui.viewmodel.HomeViewModel = hiltViewModel()
+                        val uiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                        
+                        HomeScreen(
+                            uiState = uiState,
+                            searchQuery = uiState.searchQuery,
+                            selectedCategoryFilter = uiState.selectedCategoryFilter,
+                            onSearchQueryChange = { homeViewModel.setSearchQuery(it) },
+                            onCategoryFilterChange = { homeViewModel.setCategoryFilter(it) },
+                            onPreviousMonth = { homeViewModel.prevMonth() },
+                            onNextMonth = { homeViewModel.nextMonth() },
+                            onResetCurrentMonth = { homeViewModel.resetToCurrentMonth() },
                             onAddExpense = { title, amt, cat, time, payMethod, notes, isIncome ->
-                                viewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome)
+                                homeViewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome)
                             },
-                            onUpdateExpense = { viewModel.updateExpense(it) },
-                            onDeleteExpense = { viewModel.deleteExpense(it) },
-                            onChangeCurrencyRequested = { currentTab = 4 },
-                            formatCurrency = { viewModel.formatCurrency(it) },
-                            overallBudgetSummary = overallBudgetSummary,
-                            onNavigateToBudgets = { currentTab = 1 },
-                            recurringExpenses = recurringList,
-                            onNavigateToRecurring = { currentTab = 4 },
+                            onUpdateExpense = { homeViewModel.updateExpense(it) },
+                            onDeleteExpense = { homeViewModel.deleteExpense(it) },
+                            onChangeCurrencyRequested = {
+                                navController.navigate(Route.Settings.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            formatCurrency = { homeViewModel.formatCurrency(it) },
+                            overallBudgetSummary = null,
+                            onNavigateToBudgets = {
+                                navController.navigate(Route.Budgets.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onNavigateToRecurring = {
+                                navController.navigate(Route.Settings.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             onAddCustomCategory = { name, icon, color ->
-                                viewModel.addCustomCategory(name, icon, color)
+                                settingsViewModel.addCustomCategory(name, icon, color)
                             }
                         )
 
-                        1 -> BudgetsScreen(
-                            budgetProgressList = budgetProgressList,
-                            overallSummary = overallBudgetSummary,
-                            availableCategories = com.example.data.model.Category.defaultCategories + customCategories,
-                            currentCurrency = currentCurrency,
-                            selectedYear = selectedYear,
-                            selectedMonth = selectedMonth,
-                            monthTitle = analytics.monthTitle,
-                            onPreviousMonth = { viewModel.prevMonth() },
-                            onNextMonth = { viewModel.nextMonth() },
-                            onResetCurrentMonth = { viewModel.resetToCurrentMonth() },
+                        if (uiState.sharedParsedExpense != null) {
+                            SmartParseExpenseDialog(
+                                parsed = uiState.sharedParsedExpense!!,
+                                availableCategories = uiState.availableCategories,
+                                currency = uiState.currentCurrency,
+                                onDismiss = { homeViewModel.dismissSharedExpense() },
+                                onConfirm = { title, amount, cat, payMethod, notes ->
+                                    homeViewModel.addExpense(title, amount, cat, System.currentTimeMillis(), payMethod, notes, false)
+                                    homeViewModel.dismissSharedExpense()
+                                },
+                                formatCurrency = { homeViewModel.formatCurrency(it) }
+                            )
+                        }
+                    }
+
+                    composable(Route.Budgets.route) {
+                        val budgetViewModel: com.example.ui.viewmodel.BudgetViewModel = hiltViewModel()
+                        val uiState by budgetViewModel.uiState.collectAsStateWithLifecycle()
+
+                        BudgetsScreen(
+                            uiState = uiState,
+                            onPreviousMonth = { budgetViewModel.prevMonth() },
+                            onNextMonth = { budgetViewModel.nextMonth() },
+                            onResetCurrentMonth = { budgetViewModel.resetToCurrentMonth() },
                             onSetCategoryBudget = { catId, limit ->
-                                viewModel.setCategoryBudget(catId, limit)
+                                budgetViewModel.setCategoryBudget(catId, limit)
                             },
                             onRemoveCategoryBudget = { catId ->
-                                viewModel.removeCategoryBudget(catId)
+                                budgetViewModel.removeCategoryBudget(catId)
                             },
-                            formatCurrency = { viewModel.formatCurrency(it) }
+                            formatCurrency = { budgetViewModel.formatCurrency(it) }
                         )
+                    }
 
-                        2 -> AnalyticsScreen(
-                            analytics = analytics,
-                            expenses = filteredExpenses,
-                            selectedYear = selectedYear,
-                            selectedMonth = selectedMonth,
-                            onPreviousMonth = { viewModel.prevMonth() },
-                            onNextMonth = { viewModel.nextMonth() },
-                            onResetCurrentMonth = { viewModel.resetToCurrentMonth() },
-                            onSelectMonth = { y, m -> viewModel.setMonth(y, m) },
-                            formatCurrency = { viewModel.formatCurrency(it) }
+                    composable(Route.Analytics.route) {
+                        val analyticsViewModel: com.example.ui.viewmodel.AnalyticsViewModel = hiltViewModel()
+                        val uiState by analyticsViewModel.uiState.collectAsStateWithLifecycle()
+
+                        AnalyticsScreen(
+                            uiState = uiState,
+                            onPreviousMonth = { analyticsViewModel.prevMonth() },
+                            onNextMonth = { analyticsViewModel.nextMonth() },
+                            onResetCurrentMonth = { analyticsViewModel.resetToCurrentMonth() },
+                            onSelectMonth = { y, m -> analyticsViewModel.setMonth(y, m) },
+                            formatCurrency = { analyticsViewModel.formatCurrency(it) }
                         )
+                    }
 
-                        3 -> TransactionsScreen(
-                            allExpenses = allExpenses,
-                            currentCurrency = currentCurrency,
-                            availableCategories = com.example.data.model.Category.defaultCategories + customCategories,
-                            selectedYear = selectedYear,
-                            selectedMonth = selectedMonth,
-                            monthTitle = analytics.monthTitle,
+                    composable(Route.Transactions.route) {
+                        val transactionsViewModel: com.example.ui.viewmodel.TransactionsViewModel = hiltViewModel()
+                        val uiState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
+
+                        TransactionsScreen(
+                            uiState = uiState,
                             onAddExpense = { title, amt, cat, time, payMethod, notes, isIncome ->
-                                viewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome)
+                                transactionsViewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome)
                             },
-                            onUpdateExpense = { viewModel.updateExpense(it) },
-                            onDeleteExpense = { viewModel.deleteExpense(it) },
-                            formatCurrency = { viewModel.formatCurrency(it) },
+                            onUpdateExpense = { transactionsViewModel.updateExpense(it) },
+                            onDeleteExpense = { transactionsViewModel.deleteExpense(it) },
+                            formatCurrency = { transactionsViewModel.formatCurrency(it) },
                             onAddCustomCategory = { name, icon, color ->
-                                viewModel.addCustomCategory(name, icon, color)
+                                settingsViewModel.addCustomCategory(name, icon, color)
                             }
                         )
+                    }
 
-                        4 -> SettingsScreen(
-                            currentCurrency = currentCurrency,
-                            customCategories = customCategories,
-                            allExpenses = allExpenses,
-                            selectedYear = selectedYear,
-                            selectedMonth = selectedMonth,
-                            monthTitle = analytics.monthTitle,
-                            recurringList = recurringList,
-                            appLockEnabled = appLockEnabled,
+                    composable(Route.Settings.route) {
+                        val settingsViewModelNav: com.example.ui.viewmodel.SettingsViewModel = hiltViewModel()
+                        val settingsUiState by settingsViewModelNav.uiState.collectAsStateWithLifecycle()
+
+                        SettingsScreen(
+                            uiState = settingsUiState,
                             isDeviceSecure = isDeviceSecure,
-                            onAppLockEnabledChange = { viewModel.setAppLockEnabled(it) },
-                            onCurrencyChange = { viewModel.updateCurrency(it) },
+                            onAppLockEnabledChange = { settingsViewModelNav.setAppLockEnabled(it) },
+                            onMonthlyIncomeChange = { settingsViewModelNav.setMonthlyIncome(it) },
+                            onDailyAlertPercentageChange = { settingsViewModelNav.setDailyAlertPercentage(it) },
+                            onCurrencyChange = { settingsViewModelNav.updateCurrency(it) },
                             onAddCustomCategory = { name, icon, color ->
-                                viewModel.addCustomCategory(name, icon, color)
+                                settingsViewModelNav.addCustomCategory(name, icon, color)
                             },
-                            onSeedDemoData = { viewModel.seedDemoTransactions() },
-                            onClearAllData = { viewModel.clearAllData() },
+                            onSeedDemoData = { settingsViewModelNav.seedDemoTransactions() },
+                            onClearAllData = { settingsViewModelNav.clearAllData() },
                             onAddRecurring = { title, amt, cat, freq, payMethod, notes, isIncome ->
-                                viewModel.addRecurringExpense(title, amt, cat, freq, payMethod, notes, isIncome)
+                                settingsViewModelNav.addRecurringExpense(title, amt, cat, freq, payMethod, notes, isIncome)
                             },
-                            onUpdateRecurring = { viewModel.updateRecurringExpense(it) },
-                            onDeleteRecurring = { viewModel.deleteRecurringExpense(it) },
-                            formatCurrency = { viewModel.formatCurrency(it) }
+                            onUpdateRecurring = { settingsViewModelNav.updateRecurringExpense(it) },
+                            onDeleteRecurring = { settingsViewModelNav.deleteRecurringExpense(it) },
+                            formatCurrency = { settingsViewModelNav.formatCurrency(it) }
                         )
                     }
                 }
             }
         }
     }
-
-    if (sharedParsedExpense != null) {
-        SmartParseExpenseDialog(
-            parsed = sharedParsedExpense!!,
-            availableCategories = com.example.data.model.Category.defaultCategories + customCategories,
-            currency = currentCurrency,
-            onDismiss = { viewModel.dismissSharedExpense() },
-            onConfirm = { title, amount, cat, payMethod, notes ->
-                viewModel.addExpense(title, amount, cat, System.currentTimeMillis(), payMethod, notes)
-                viewModel.dismissSharedExpense()
-            },
-            formatCurrency = { viewModel.formatCurrency(it) }
-        )
-    }
 }
+

@@ -14,10 +14,6 @@ data class ParsedExpense(
     val notes: String = ""
 )
 
-/**
- * Extracts a suggested transaction from a payment message. Every result is shown to the user for
- * review before it is saved; this parser returns 0 when it cannot identify an amount confidently.
- */
 object SmartExpenseParser {
     private val currencyAmountPattern = Regex(
         """(?i)(?:₹|rs\.?|inr|\$|usd|€|eur|£|gbp)\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""

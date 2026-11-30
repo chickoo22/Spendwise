@@ -46,11 +46,10 @@ fun MonthlyHeroSummaryCard(
     formatCurrency: (Double) -> String,
     modifier: Modifier = Modifier
 ) {
-    // Executive Obsidian Card Design — guarantees crisp contrast in both light & dark mode
     val cardBackgroundBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF0F172A), // Deep Slate 900
-            Color(0xFF1E293B)  // Deep Slate 800
+            Color(0xFF0F172A),
+            Color(0xFF1E293B)
         )
     )
 
@@ -70,7 +69,6 @@ fun MonthlyHeroSummaryCard(
                 .padding(22.dp)
         ) {
             Column {
-                // Top Row: Statement Header & Month Badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -112,7 +110,6 @@ fun MonthlyHeroSummaryCard(
                         }
                     }
 
-                    // % change vs previous month pill
                     if (analytics.percentChangeFromPrev != null) {
                         val pct = analytics.percentChangeFromPrev
                         val isIncrease = pct > 0
@@ -149,7 +146,6 @@ fun MonthlyHeroSummaryCard(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Separated Totals: Spent vs Income
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -204,7 +200,6 @@ fun MonthlyHeroSummaryCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // 3 Financial Indicators Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

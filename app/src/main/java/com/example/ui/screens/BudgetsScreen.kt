@@ -50,15 +50,12 @@ import com.example.ui.components.MonthSelectorHeader
 import com.example.ui.components.OverallBudgetHeroCard
 import com.example.ui.components.SetBudgetDialog
 
+import androidx.compose.material3.CircularProgressIndicator
+import com.example.ui.viewmodel.BudgetUiState
+
 @Composable
 fun BudgetsScreen(
-    budgetProgressList: List<CategoryBudgetProgress>,
-    overallSummary: OverallBudgetSummary,
-    availableCategories: List<Category>,
-    currentCurrency: Currency,
-    selectedYear: Int,
-    selectedMonth: Int,
-    monthTitle: String,
+    uiState: BudgetUiState,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onResetCurrentMonth: () -> Unit,
@@ -66,6 +63,21 @@ fun BudgetsScreen(
     onRemoveCategoryBudget: (categoryId: String) -> Unit,
     formatCurrency: (Double) -> String
 ) {
+    if (uiState.isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    val budgetProgressList = uiState.budgetProgressList
+    val overallSummary = uiState.overallSummary
+    val availableCategories = uiState.availableCategories
+    val currentCurrency = uiState.currentCurrency
+    val selectedYear = uiState.selectedYear
+    val selectedMonth = uiState.selectedMonth
+    val monthTitle = uiState.monthTitle
+
     var filterMode by remember { mutableIntStateOf(0) } // 0: All, 1: Over Budget, 2: Near Limit, 3: On Track, 4: No Limit
     var selectedProgressForEdit by remember { mutableStateOf<CategoryBudgetProgress?>(null) }
     var showCategoryPickerForNewBudget by remember { mutableStateOf(false) }
@@ -107,7 +119,6 @@ fun BudgetsScreen(
                 .testTag("budgets_screen_content"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
         ) {
-            // Header
             item {
                 Text(
                     text = "Budget Management",
@@ -123,7 +134,6 @@ fun BudgetsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Month Selector Header
             item {
                 MonthSelectorHeader(
                     currentYear = selectedYear,
@@ -136,7 +146,6 @@ fun BudgetsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Overall Budget Hero Card
             if (overallSummary.budgetedCategoryCount > 0) {
                 item {
                     OverallBudgetHeroCard(
@@ -148,7 +157,6 @@ fun BudgetsScreen(
                 }
             }
 
-            // Filter Chips Row
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -185,7 +193,6 @@ fun BudgetsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // List of Category Budgets
             if (filteredList.isEmpty()) {
                 item {
                     Surface(
@@ -235,7 +242,6 @@ fun BudgetsScreen(
         }
     }
 
-    // Set / Edit Budget Dialog for a tapped card
     if (selectedProgressForEdit != null) {
         val cat = Category.findById(selectedProgressForEdit!!.categoryId, availableCategories)
         SetBudgetDialog(
@@ -255,7 +261,6 @@ fun BudgetsScreen(
         )
     }
 
-    // Dialog to pick a category when clicking "+ Set Limit" FAB
     if (showCategoryPickerForNewBudget) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showCategoryPickerForNewBudget = false },

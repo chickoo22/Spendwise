@@ -24,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -45,20 +46,29 @@ import com.example.ui.components.InteractiveCategoryDonutChart
 import com.example.ui.components.InteractiveDailyBarChart
 import com.example.ui.components.InteractiveMultiMonthTrendChart
 import com.example.ui.components.MonthSelectorHeader
+import com.example.ui.viewmodel.AnalyticsUiState
 
 @Composable
 fun AnalyticsScreen(
-    analytics: MonthlyAnalytics,
-    expenses: List<ExpenseEntity>,
-    selectedYear: Int,
-    selectedMonth: Int,
+    uiState: AnalyticsUiState,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onResetCurrentMonth: () -> Unit,
     onSelectMonth: (year: Int, month: Int) -> Unit,
     formatCurrency: (Double) -> String
 ) {
-    // Payment method breakdown
+    if (uiState.isLoading || uiState.analytics == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    
+    val analytics = uiState.analytics
+    val expenses = uiState.expenses
+    val selectedYear = uiState.selectedYear
+    val selectedMonth = uiState.selectedMonth
+
     val paymentBreakdown = remember(expenses) {
         val total = expenses.sumOf { it.amount }
         expenses.groupBy { it.paymentMethod }
@@ -70,7 +80,6 @@ fun AnalyticsScreen(
             .sortedByDescending { it.second }
     }
 
-    // Highest expense of month
     val topExpense = remember(expenses) {
         expenses.maxByOrNull { it.amount }
     }
@@ -98,7 +107,6 @@ fun AnalyticsScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Month Selector Header
             item {
                 MonthSelectorHeader(
                     currentYear = selectedYear,
@@ -111,7 +119,6 @@ fun AnalyticsScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // Category Donut Chart
             item {
                 InteractiveCategoryDonutChart(
                     categoryBreakdowns = analytics.categoryBreakdowns,
@@ -123,7 +130,6 @@ fun AnalyticsScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // Daily Activity Bar Chart
             item {
                 InteractiveDailyBarChart(
                     dailySpendings = analytics.dailySpendings,
@@ -133,7 +139,6 @@ fun AnalyticsScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // Multi-Month Trend Chart
             item {
                 InteractiveMultiMonthTrendChart(
                     trends = analytics.multiMonthTrends,
@@ -144,7 +149,6 @@ fun AnalyticsScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // Top Expense Highlight Card
             if (topExpense != null) {
                 item {
                     Card(
@@ -209,7 +213,6 @@ fun AnalyticsScreen(
                 }
             }
 
-            // Category Ranking & Progress Table
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -316,7 +319,6 @@ fun AnalyticsScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // Payment Methods Breakdown
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),

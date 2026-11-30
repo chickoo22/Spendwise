@@ -103,7 +103,6 @@ fun RecurringExpensesDialog(
                     .padding(24.dp)
                     .fillMaxWidth()
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -383,7 +382,6 @@ fun AddRecurringRuleDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Income / Expense Toggle
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -12,8 +12,13 @@ import com.example.data.local.UserSettingDao
 import com.example.data.local.UserSettingEntity
 import com.example.data.model.Category
 import com.example.data.model.Currency
+import com.example.util.Resource
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 class ExpenseRepository(
@@ -27,14 +32,66 @@ class ExpenseRepository(
         const val KEY_CURRENCY_CODE = "currency_code"
         const val KEY_CURRENCY_SYMBOL = "currency_symbol"
         const val KEY_ONBOARDING_DONE = "onboarding_completed"
+        const val KEY_MONTHLY_INCOME = "monthly_income"
+        const val KEY_DAILY_ALERT_PERCENTAGE = "daily_alert_percentage"
     }
 
-    // --- Currency & Onboarding Settings ---
+    suspend fun setMonthlyIncome(income: Double) {
+        userSettingDao.setSetting(UserSettingEntity(KEY_MONTHLY_INCOME, income.toString()))
+    }
+
+    suspend fun getMonthlyIncomeDirect(): Double {
+        return userSettingDao.getSettingDirect(KEY_MONTHLY_INCOME)?.toDoubleOrNull() ?: 0.0
+    }
+
+    suspend fun setDailyAlertPercentage(percentage: Int) {
+        userSettingDao.setSetting(UserSettingEntity(KEY_DAILY_ALERT_PERCENTAGE, percentage.toString()))
+    }
+
+    suspend fun getDailyAlertPercentageDirect(): Int {
+        return userSettingDao.getSettingDirect(KEY_DAILY_ALERT_PERCENTAGE)?.toIntOrNull() ?: 80
+    }
+
+    suspend fun checkAndTriggerThresholdNotification(context: android.content.Context, timestamp: Long) = withContext(Dispatchers.IO) {
+        val monthlyIncome = getMonthlyIncomeDirect()
+        if (monthlyIncome <= 0.0) return@withContext
+
+        val thresholdPct = getDailyAlertPercentageDirect()
+
+        val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
+        val year = cal.get(Calendar.YEAR)
+        val month = cal.get(Calendar.MONTH)
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+        val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+        cal.set(year, month, day, 0, 0, 0)
+        val startOfDay = cal.timeInMillis
+        cal.set(year, month, day, 23, 59, 59)
+        val endOfDay = cal.timeInMillis
+
+        val todayExpenses = expenseDao.getExpensesInRangeDirect(startOfDay, endOfDay)
+        val spentToday = todayExpenses.filter { !it.isIncome }.sumOf { it.amount }
+
+        val dailyAllowance = if (daysInMonth > 0) monthlyIncome / daysInMonth else 0.0
+        val thresholdAmount = dailyAllowance * (thresholdPct / 100.0)
+
+        if (spentToday >= thresholdAmount && dailyAllowance > 0.0) {
+            com.example.util.BudgetNotificationManager.showThresholdBreachNotification(
+                context = context,
+                spentToday = spentToday,
+                dailyAllowance = dailyAllowance,
+                thresholdPct = thresholdPct
+            )
+        }
+    }
+
     val currencyCodeFlow: Flow<String?> = userSettingDao.getSetting(KEY_CURRENCY_CODE)
     val currencySymbolFlow: Flow<String?> = userSettingDao.getSetting(KEY_CURRENCY_SYMBOL)
     val isOnboardedFlow: Flow<Boolean> = userSettingDao.getSetting(KEY_ONBOARDING_DONE).map {
         it == "true"
     }
+    val monthlyIncomeFlow: Flow<Double> = userSettingDao.getSetting(KEY_MONTHLY_INCOME).map { it?.toDoubleOrNull() ?: 0.0 }
+    val dailyAlertPercentageFlow: Flow<Int> = userSettingDao.getSetting(KEY_DAILY_ALERT_PERCENTAGE).map { it?.toIntOrNull() ?: 80 }
 
     suspend fun saveCurrency(currency: Currency) {
         userSettingDao.setSetting(UserSettingEntity(KEY_CURRENCY_CODE, currency.code))
@@ -52,8 +109,9 @@ class ExpenseRepository(
         return userSettingDao.getSettingDirect(KEY_ONBOARDING_DONE) == "true"
     }
 
-    // --- Expenses ---
-    val allExpenses: Flow<List<ExpenseEntity>> = expenseDao.getAllExpenses()
+    val allExpenses: Flow<Resource<List<ExpenseEntity>>> = expenseDao.getAllExpenses()
+        .map { Resource.Success(it) as Resource<List<ExpenseEntity>> }
+        .catch { emit(Resource.Error(it.message ?: "An error occurred")) }
 
     fun getExpensesInRange(startTime: Long, endTime: Long): Flow<List<ExpenseEntity>> {
         return expenseDao.getExpensesInRange(startTime, endTime)
@@ -89,8 +147,9 @@ class ExpenseRepository(
         expenseDao.deleteAllExpenses()
     }
 
-    // --- Recurring Expenses ---
-    val allRecurringExpenses: Flow<List<RecurringExpenseEntity>> = recurringExpenseDao.getAllRecurring()
+    val allRecurringExpenses: Flow<Resource<List<RecurringExpenseEntity>>> = recurringExpenseDao.getAllRecurring()
+        .map { Resource.Success(it) as Resource<List<RecurringExpenseEntity>> }
+        .catch { emit(Resource.Error(it.message ?: "An error occurred")) }
 
     suspend fun insertRecurring(recurring: RecurringExpenseEntity): Long {
         return recurringExpenseDao.insert(recurring)
@@ -109,7 +168,6 @@ class ExpenseRepository(
         val activeList = recurringExpenseDao.getActiveRecurring()
         for (item in activeList) {
             var dueTime = item.nextDueDate
-            // If nextDueDate is in the future, don't generate yet
             if (dueTime > now) continue
 
             while (dueTime <= now) {
@@ -125,7 +183,6 @@ class ExpenseRepository(
                     notes = if (item.notes.isNotBlank()) "[Recurring] ${item.notes}" else "[Recurring]",
                     isIncome = item.isIncome
                 )
-                // The unique source/date index makes this safe to retry after an interrupted run.
                 expenseDao.insertRecurringOccurrence(expense.copy(recurringSourceId = item.id))
 
                 val cal = Calendar.getInstance().apply { timeInMillis = dueTime }
@@ -146,9 +203,8 @@ class ExpenseRepository(
         }
     }
 
-    // --- Categories ---
-    val customCategories: Flow<List<Category>> = categoryDao.getAllCustomCategories().map { list ->
-        list.map {
+    val customCategories: Flow<Resource<List<Category>>> = categoryDao.getAllCustomCategories().map { list ->
+        val categories = list.map {
             Category(
                 id = it.id,
                 name = it.name,
@@ -157,7 +213,8 @@ class ExpenseRepository(
                 isCustom = it.isCustom
             )
         }
-    }
+        Resource.Success(categories) as Resource<List<Category>>
+    }.catch { emit(Resource.Error(it.message ?: "An error occurred")) }
 
     suspend fun addCustomCategory(category: Category) {
         categoryDao.insertCategory(
@@ -175,8 +232,9 @@ class ExpenseRepository(
         categoryDao.deleteCategory(id)
     }
 
-    // --- Category Budgets ---
-    val allBudgets: Flow<List<CategoryBudgetEntity>> = categoryBudgetDao.getAllBudgets()
+    val allBudgets: Flow<Resource<List<CategoryBudgetEntity>>> = categoryBudgetDao.getAllBudgets()
+        .map { Resource.Success(it) as Resource<List<CategoryBudgetEntity>> }
+        .catch { emit(Resource.Error(it.message ?: "An error occurred")) }
 
     suspend fun setCategoryBudget(categoryId: String, monthlyLimit: Double) {
         categoryBudgetDao.setBudget(

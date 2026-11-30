@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,18 +75,12 @@ import com.example.data.model.Category
 import com.example.data.model.Currency
 import com.example.ui.components.ExportCsvDialog
 import com.example.ui.components.RecurringExpensesDialog
+import com.example.ui.viewmodel.SettingsUiState
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    currentCurrency: Currency,
-    customCategories: List<Category>,
-    allExpenses: List<ExpenseEntity> = emptyList(),
-    selectedYear: Int = 2026,
-    selectedMonth: Int = 0,
-    monthTitle: String = "",
-    recurringList: List<RecurringExpenseEntity> = emptyList(),
-    appLockEnabled: Boolean = false,
+    uiState: SettingsUiState,
     isDeviceSecure: Boolean = false,
     onCurrencyChange: (Currency) -> Unit,
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit,
@@ -92,14 +90,39 @@ fun SettingsScreen(
     onUpdateRecurring: (RecurringExpenseEntity) -> Unit = {},
     onDeleteRecurring: (RecurringExpenseEntity) -> Unit = {},
     onAppLockEnabledChange: (Boolean) -> Unit = {},
+    onMonthlyIncomeChange: (Double) -> Unit = {},
+    onDailyAlertPercentageChange: (Int) -> Unit = {},
     formatCurrency: (Double) -> String = { "$$it" }
 ) {
+    if (uiState.isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        return
+    }
+
+    val currentCurrency = uiState.currentCurrency
+    val customCategories = uiState.customCategories
+    val allExpenses = uiState.allExpenses
+    val selectedYear = uiState.selectedYear
+    val selectedMonth = uiState.selectedMonth
+    val monthTitle = uiState.monthTitle
+    val recurringList = uiState.recurringList
+    val appLockEnabled = uiState.appLockEnabled
+
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showCurrencyLockedDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showExportCsvDialog by remember { mutableStateOf(false) }
     var showRecurringDialog by remember { mutableStateOf(false) }
+    var showIncomeDialog by remember { mutableStateOf(false) }
+    var incomeInput by remember { mutableStateOf(uiState.monthlyIncome.toString()) }
+    var alertPctInput by remember { mutableStateOf(uiState.dailyAlertPercentage.toString()) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
 
     Scaffold { innerPadding ->
         LazyColumn(
@@ -124,7 +147,63 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
 
-            // Currency Settings Section
+            item {
+                Text(
+                    text = "Income & Daily Alerts",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable {
+                            incomeInput = uiState.monthlyIncome.toString()
+                            alertPctInput = uiState.dailyAlertPercentage.toString()
+                            showIncomeDialog = true
+                        },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = "Monthly Budget & Alerts",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Budget: ${formatCurrency(uiState.monthlyIncome)} | Alert at ${uiState.dailyAlertPercentage}% daily spend",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+
             item {
                 Text(
                     text = "Currency Preferences",
@@ -216,7 +295,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Privacy Section
             item {
                 Text(
                     text = "Privacy & Data",
@@ -338,7 +416,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Categories Section
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -412,7 +489,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Data Management Section
             item {
                 Text(
                     text = "Data Management",
@@ -432,7 +508,6 @@ fun SettingsScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        // Export to CSV
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -473,7 +548,6 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Recurring Transactions
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -514,7 +588,6 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Demo data seeder
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -554,7 +627,6 @@ fun SettingsScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Clear all data
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -597,7 +669,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Rate on Play Store Section
             item {
                 Text(
                     text = "Feedback",
@@ -665,7 +736,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // About Section
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -706,7 +776,6 @@ fun SettingsScreen(
         }
     }
 
-    // Currency Switcher Dialog
     if (showCurrencyDialog) {
         var tempCurrency by remember { mutableStateOf(currentCurrency) }
         var expandedCurrency by remember { mutableStateOf(false) }
@@ -793,7 +862,51 @@ fun SettingsScreen(
         )
     }
 
-    // Add Custom Category Dialog
+    if (showIncomeDialog) {
+        AlertDialog(
+            onDismissRequest = { showIncomeDialog = false },
+            title = { Text("Configure Monthly Budget & Alerts") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Enter your total monthly budget to compute your daily allowance and enable budget alerts.")
+                    OutlinedTextField(
+                        value = incomeInput,
+                        onValueChange = { incomeInput = it },
+                        label = { Text("Monthly Budget (${currentCurrency.symbol})") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = alertPctInput,
+                        onValueChange = { alertPctInput = it },
+                        label = { Text("Alert Threshold (%) e.g. 80") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val inc = (incomeInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                    val pct = (alertPctInput.toIntOrNull() ?: 80).coerceIn(1, 100)
+                    onMonthlyIncomeChange(inc)
+                    onDailyAlertPercentageChange(pct)
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+
+                    showIncomeDialog = false
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showIncomeDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     if (showAddCategoryDialog) {
         var catName by remember { mutableStateOf("") }
         var selectedIconKey by remember { mutableStateOf("shopping") }
@@ -896,7 +1009,6 @@ fun SettingsScreen(
         )
     }
 
-    // Confirm Clear All Dialog
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
@@ -920,7 +1032,6 @@ fun SettingsScreen(
         )
     }
 
-    // CSV Export Dialog
     if (showExportCsvDialog) {
         ExportCsvDialog(
             allExpenses = allExpenses,
@@ -933,7 +1044,6 @@ fun SettingsScreen(
         )
     }
 
-    // Recurring Expenses Dialog
     if (showRecurringDialog) {
         RecurringExpensesDialog(
             recurringList = recurringList,

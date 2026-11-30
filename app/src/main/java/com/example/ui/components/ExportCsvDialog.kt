@@ -94,7 +94,6 @@ fun ExportCsvDialog(
         }
     }
 
-    // Storage Access Framework Launcher for direct file saving
     val createDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
@@ -124,7 +123,6 @@ fun ExportCsvDialog(
             tonalElevation = 6.dp
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -175,7 +173,6 @@ fun ExportCsvDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Scope Selector Options
                 Text(
                     text = "Select Export Range",
                     style = MaterialTheme.typography.labelMedium,
@@ -184,7 +181,6 @@ fun ExportCsvDialog(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Option 1: All transactions
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (scopeSelection == 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -224,7 +220,6 @@ fun ExportCsvDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Option 2: Current month only
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = if (scopeSelection == 1) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -264,7 +259,6 @@ fun ExportCsvDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // File Preview Info Card
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
@@ -303,12 +297,10 @@ fun ExportCsvDialog(
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                // Actions: Save to Device vs Share via App
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Share via App Button
                     OutlinedButton(
                         onClick = {
                             val csvContent = CsvExporter.generateCsvContent(targetExpenses, currentCurrency.code)
@@ -331,7 +323,6 @@ fun ExportCsvDialog(
                         Text("Share CSV", maxLines = 1)
                     }
 
-                    // Save to Files (SAF) Button
                     Button(
                         onClick = {
                             createDocLauncher.launch(suggestedFileName)

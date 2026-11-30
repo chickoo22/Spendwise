@@ -18,7 +18,6 @@ import com.example.data.model.Category
 import com.example.data.model.CategoryBudgetProgress
 import com.example.data.model.Currency
 import com.example.data.repository.ExpenseRepository
-import com.example.ui.viewmodel.ExpenseViewModel
 import com.example.util.CsvExporter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -200,7 +199,6 @@ class ExampleRobolectricTest {
         }
         val timestamp = cal.timeInMillis
 
-        // 1. Insert single expense
         val expense1 = ExpenseEntity(
             title = "Morning Latte",
             amount = 4.75,
@@ -215,20 +213,17 @@ class ExampleRobolectricTest {
         val id1 = expenseDao.insertExpense(expense1)
         assertTrue(id1 > 0)
 
-        // 2. Query by ID
         val retrieved = expenseDao.getExpenseById(id1)
         assertNotNull(retrieved)
         assertEquals("Morning Latte", retrieved!!.title)
         assertEquals(4.75, retrieved.amount, 0.001)
 
-        // 3. Update expense
         val updated = retrieved.copy(title = "Morning Caramel Latte", amount = 5.50)
         expenseDao.updateExpense(updated)
         val afterUpdate = expenseDao.getExpenseById(id1)
         assertEquals("Morning Caramel Latte", afterUpdate!!.title)
         assertEquals(5.50, afterUpdate.amount, 0.001)
 
-        // 4. Insert another expense and verify range query
         val expense2 = ExpenseEntity(
             title = "Monthly Subway Pass",
             amount = 80.0,
@@ -245,16 +240,13 @@ class ExampleRobolectricTest {
         val rangeExpenses = expenseDao.getExpensesInRange(timestamp - 5000, timestamp + 5000).first()
         assertEquals(2, rangeExpenses.size)
 
-        // 5. Search query
         val searchResults = expenseDao.searchExpenses("Subway").first()
         assertEquals(1, searchResults.size)
         assertEquals("Monthly Subway Pass", searchResults[0].title)
 
-        // 6. Delete single expense
         expenseDao.deleteExpenseById(id1)
         assertNull(expenseDao.getExpenseById(id1))
 
-        // 7. Delete all expenses
         expenseDao.deleteAllExpenses()
         val allAfterClear = expenseDao.getAllExpenses().first()
         assertTrue(allAfterClear.isEmpty())
@@ -262,7 +254,6 @@ class ExampleRobolectricTest {
 
     @Test
     fun `category budget dao operations function correctly`() = runBlocking {
-        // Set budget
         val budgetFood = CategoryBudgetEntity(
             categoryId = "food",
             monthlyLimit = 450.0,
@@ -277,7 +268,6 @@ class ExampleRobolectricTest {
         val allBudgets = categoryBudgetDao.getAllBudgets().first()
         assertEquals(1, allBudgets.size)
 
-        // Delete budget
         categoryBudgetDao.deleteBudget("food")
         val afterDelete = categoryBudgetDao.getBudgetForCategory("food")
         assertNull(afterDelete)
@@ -285,10 +275,8 @@ class ExampleRobolectricTest {
 
     @Test
     fun `user settings and currency preferences persist accurately`() = runBlocking {
-        // Onboarding initially false
         assertFalse(repository.isOnboardedDirect())
 
-        // Save currency & mark onboarded
         val selectedCurrency = Currency(code = "EUR", symbol = "€", name = "Euro", flag = "🇪🇺")
         repository.saveCurrency(selectedCurrency)
 
@@ -355,38 +343,40 @@ class ExampleRobolectricTest {
             )
         )
 
-        val viewModel = ExpenseViewModel(context as android.app.Application, repository)
+        val dataStore = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
+            produceFile = { File(context.filesDir, "test_settings.preferences_pb") }
+        )
+        val appSettingsManager = com.example.data.local.AppSettingsManager(dataStore)
+        val viewModel = com.example.ui.viewmodel.BudgetViewModel(context as android.app.Application, repository, appSettingsManager)
         viewModel.setMonth(2026, Calendar.SEPTEMBER)
 
         val analytics = viewModel.calculateMonthlyAnalytics(expenses, 2026, Calendar.SEPTEMBER)
         assertEquals(200.0, analytics.totalSpent, 0.001)
         assertEquals(2, analytics.transactionCount)
-        assertEquals(10, analytics.highestDay) // Day 10 had $120, Day 20 had $80
+        assertEquals(10, analytics.highestDay)
         assertEquals(120.0, analytics.highestDayAmount, 0.001)
-        assertEquals(200.0 / 30.0, analytics.dailyAverage, 0.001) // September has 30 days
+        assertEquals(200.0 / 30.0, analytics.dailyAverage, 0.001)
 
-        // Category breakdown test
         assertEquals(2, analytics.categoryBreakdowns.size)
         val foodSpending = analytics.categoryBreakdowns.find { it.categoryId == "food" }
         assertNotNull(foodSpending)
         assertEquals(120.0, foodSpending!!.totalAmount, 0.001)
-        assertEquals(60.0f, foodSpending.percentage, 0.5f) // 120/200 = 60%
+        assertEquals(60.0f, foodSpending.percentage, 0.5f)
 
-        // Budget summary test
         val budgets = listOf(
             CategoryBudgetEntity(categoryId = "food", monthlyLimit = 200.0, updatedAt = 0L),
-            CategoryBudgetEntity(categoryId = "groceries", monthlyLimit = 60.0, updatedAt = 0L) // groceries spent 80 -> EXCEEDED!
+            CategoryBudgetEntity(categoryId = "groceries", monthlyLimit = 60.0, updatedAt = 0L)
         )
         val progressList = viewModel.calculateBudgetProgress(expenses, budgets, emptyList(), 2026, Calendar.SEPTEMBER)
         val overallSummary = viewModel.calculateOverallBudgetSummary(progressList, 2026, Calendar.SEPTEMBER)
 
         assertEquals(2, overallSummary.budgetedCategoryCount)
-        assertEquals(260.0, overallSummary.totalBudget, 0.001) // 200 + 60 = 260
-        assertEquals(200.0, overallSummary.totalSpentInBudgetedCategories, 0.001) // 120 + 80 = 200
-        assertEquals(60.0, overallSummary.totalRemaining, 0.001) // 260 - 200 = 60
-        assertEquals(1, overallSummary.exceededCount) // Groceries exceeded!
-        assertEquals(0, overallSummary.warningCount)  // None near limit
-        assertEquals(1, overallSummary.onTrackCount)  // Food on track (60% spent)!
+        assertEquals(260.0, overallSummary.totalBudget, 0.001)
+        assertEquals(200.0, overallSummary.totalSpentInBudgetedCategories, 0.001)
+        assertEquals(60.0, overallSummary.totalRemaining, 0.001)
+        assertEquals(1, overallSummary.exceededCount)
+        assertEquals(0, overallSummary.warningCount)
+        assertEquals(1, overallSummary.onTrackCount)
     }
 
     @Test
@@ -422,7 +412,11 @@ class ExampleRobolectricTest {
             timestamp = timestamp,
             isIncome = true
         )
-        val viewModel = ExpenseViewModel(context as android.app.Application, repository)
+        val dataStore = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
+            produceFile = { File(context.filesDir, "test_settings_2.preferences_pb") }
+        )
+        val appSettingsManager = com.example.data.local.AppSettingsManager(dataStore)
+        val viewModel = com.example.ui.viewmodel.BudgetViewModel(context as android.app.Application, repository, appSettingsManager)
 
         val progress = viewModel.calculateBudgetProgress(
             allExpenses = listOf(income),

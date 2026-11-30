@@ -1,120 +1,72 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.RecurringExpenseEntity
 import com.example.data.model.AvailableCurrencies
 import com.example.data.model.Category
-import com.example.data.model.CategoryBudgetProgress
-import com.example.data.model.CategorySpending
 import com.example.data.model.Currency
 import com.example.data.model.DailySpending
 import com.example.data.model.MonthlyAnalytics
 import com.example.data.model.MonthlyTrendPoint
-import com.example.data.model.OverallBudgetSummary
+import com.example.data.model.CategorySpending
 import com.example.data.repository.ExpenseRepository
-import com.example.util.ParsedExpense
-import com.example.util.SmartExpenseParser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-class ExpenseViewModel(
+abstract class ExpenseViewModel(
     application: Application,
-    private val repository: ExpenseRepository
+    protected val repository: ExpenseRepository,
+    protected val appSettingsManager: com.example.data.local.AppSettingsManager
 ) : AndroidViewModel(application) {
 
-    private val prefs = application.getSharedPreferences("spendwise_prefs", Context.MODE_PRIVATE)
-    private companion object {
-        const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
-    }
-
-    // Onboarding and Currency
-    private val _isOnboarded = MutableStateFlow<Boolean?>(null)
+    protected val _isOnboarded = MutableStateFlow<Boolean?>(null)
     val isOnboarded: StateFlow<Boolean?> = _isOnboarded.asStateFlow()
 
-    private val _currentCurrency = MutableStateFlow(
-        AvailableCurrencies.findByCode(prefs.getString("currency_code", "USD") ?: "USD")
-    )
-    val currentCurrency: StateFlow<Currency> = _currentCurrency.asStateFlow()
+    val currentCurrency: StateFlow<Currency> = appSettingsManager.currencyCodeFlow.map { 
+        AvailableCurrencies.findByCode(it)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AvailableCurrencies.default)
 
-    private val _appLockEnabled = MutableStateFlow(prefs.getBoolean(KEY_APP_LOCK_ENABLED, false))
-    val appLockEnabled: StateFlow<Boolean> = _appLockEnabled.asStateFlow()
+    val appLockEnabled: StateFlow<Boolean> = appSettingsManager.appLockEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    // Custom categories
+    val monthlyIncome: StateFlow<Double> = repository.monthlyIncomeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+
+    val dailyAlertPercentage: StateFlow<Int> = repository.dailyAlertPercentageFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 80)
+
     val customCategories: StateFlow<List<Category>> = repository.customCategories
+        .map { it.data ?: emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Month Selector: Defaults to current month & year
-    private val calendarInstance = Calendar.getInstance()
+    protected val calendarInstance: Calendar = Calendar.getInstance()
     val selectedYear = MutableStateFlow(calendarInstance.get(Calendar.YEAR))
-    val selectedMonth = MutableStateFlow(calendarInstance.get(Calendar.MONTH)) // 0 to 11
+    val selectedMonth = MutableStateFlow(calendarInstance.get(Calendar.MONTH))
 
-    // Search and Filters
-    val searchQuery = MutableStateFlow("")
-    val selectedCategoryFilter = MutableStateFlow<String?>(null)
-
-    // All expenses stream from Room
     val allExpenses: StateFlow<List<ExpenseEntity>> = repository.allExpenses
+        .map { it.data ?: emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Budgets stream from Room
-    val allBudgets = repository.allBudgets
+    val allBudgets: StateFlow<List<com.example.data.local.CategoryBudgetEntity>> = repository.allBudgets
+        .map { it.data ?: emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Recurring expenses stream from Room
     val allRecurringExpenses: StateFlow<List<RecurringExpenseEntity>> = repository.allRecurringExpenses
+        .map { it.data ?: emptyList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // WhatsApp shared expense parsing state
-    private val _sharedParsedExpense = MutableStateFlow<ParsedExpense?>(null)
-    val sharedParsedExpense: StateFlow<ParsedExpense?> = _sharedParsedExpense.asStateFlow()
-
-    fun onWhatsAppTextShared(text: String) {
-        val categories = Category.defaultCategories + customCategories.value
-        val parsed = SmartExpenseParser.parse(text, categories)
-        _sharedParsedExpense.value = parsed
-    }
-
-    fun dismissSharedExpense() {
-        _sharedParsedExpense.value = null
-    }
-
-    // Filtered expenses based on search and category
-    val filteredExpenses: StateFlow<List<ExpenseEntity>> = combine(
-        allExpenses,
-        selectedYear,
-        selectedMonth,
-        searchQuery,
-        selectedCategoryFilter
-    ) { expenses, year, month, query, categoryFilter ->
-        val cal = Calendar.getInstance()
-        expenses.filter { item ->
-            cal.timeInMillis = item.timestamp
-            val matchesMonth = cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month
-            val matchesQuery = query.isBlank() ||
-                    item.title.contains(query, ignoreCase = true) ||
-                    item.notes.contains(query, ignoreCase = true) ||
-                    item.categoryName.contains(query, ignoreCase = true)
-            val matchesCategory = categoryFilter == null || item.categoryId == categoryFilter
-            matchesMonth && matchesQuery && matchesCategory
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    // Monthly Analytics (charts, breakdown, totals)
     val monthlyAnalytics: StateFlow<MonthlyAnalytics> = combine(
         allExpenses,
         selectedYear,
@@ -127,90 +79,22 @@ class ExpenseViewModel(
         calculateMonthlyAnalytics(emptyList(), calendarInstance.get(Calendar.YEAR), calendarInstance.get(Calendar.MONTH))
     )
 
-    // Category Budgets Progress for selected month
-    val categoryBudgetProgressList: StateFlow<List<CategoryBudgetProgress>> = combine(
-        allExpenses,
-        allBudgets,
-        customCategories,
-        selectedYear,
-        selectedMonth
-    ) { expenses, budgets, customCats, year, month ->
-        calculateBudgetProgress(expenses, budgets, customCats, year, month)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    // Overall Budget Summary
-    val overallBudgetSummary: StateFlow<OverallBudgetSummary> = combine(
-        categoryBudgetProgressList,
-        selectedYear,
-        selectedMonth
-    ) { budgetList, year, month ->
-        calculateOverallBudgetSummary(budgetList, year, month)
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        calculateOverallBudgetSummary(emptyList(), calendarInstance.get(Calendar.YEAR), calendarInstance.get(Calendar.MONTH))
-    )
-
     init {
         viewModelScope.launch {
             try {
                 repository.processDueRecurringExpenses()
-            } catch (e: Exception) {
-                // Ignore or log
-            }
+            } catch (_: Exception) { }
 
-            // Check onboarding state
-            val onboarded = repository.isOnboardedDirect()
-            _isOnboarded.value = onboarded
-
-            // Load saved currency
-            val savedCurrencyPair = repository.getCurrencyDirect()
-            if (savedCurrencyPair != null) {
-                _currentCurrency.value = AvailableCurrencies.findByCode(savedCurrencyPair.first)
-            }
+            _isOnboarded.value = repository.isOnboardedDirect()
         }
 
-        // Reactively observe currency code changes across app restarts
         viewModelScope.launch {
             repository.currencyCodeFlow.collect { code ->
                 if (!code.isNullOrBlank()) {
-                    _currentCurrency.value = AvailableCurrencies.findByCode(code)
+                    appSettingsManager.setCurrency(code, AvailableCurrencies.findByCode(code).symbol)
                 }
             }
         }
-    }
-
-    fun completeOnboardingWithCurrency(currency: Currency, seedDemoData: Boolean = true) {
-        prefs.edit()
-            .putString("currency_code", currency.code)
-            .putString("currency_symbol", currency.symbol)
-            .apply()
-        viewModelScope.launch {
-            repository.saveCurrency(currency)
-            _currentCurrency.value = currency
-            _isOnboarded.value = true
-            if (seedDemoData) {
-                repository.seedStarterExpensesIfEmpty()
-            }
-        }
-    }
-
-    fun updateCurrency(currency: Currency) {
-        viewModelScope.launch {
-            // Amounts are stored in the selected base currency; never silently re-label history.
-            if (repository.hasExpenses()) return@launch
-            prefs.edit()
-                .putString("currency_code", currency.code)
-                .putString("currency_symbol", currency.symbol)
-                .apply()
-            _currentCurrency.value = currency
-            repository.saveCurrency(currency)
-        }
-    }
-
-    fun setAppLockEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_APP_LOCK_ENABLED, enabled).apply()
-        _appLockEnabled.value = enabled
     }
 
     fun nextMonth() {
@@ -242,7 +126,6 @@ class ExpenseViewModel(
         selectedMonth.value = now.get(Calendar.MONTH)
     }
 
-    // Expense/Income CRUD
     fun addExpense(
         title: String,
         amount: Double,
@@ -266,6 +149,11 @@ class ExpenseViewModel(
                 isIncome = isIncome
             )
             repository.insertExpense(entity)
+            if (!isIncome) {
+                try {
+                    repository.checkAndTriggerThresholdNotification(getApplication(), timestamp)
+                } catch (_: Exception) {}
+            }
         }
     }
 
@@ -286,6 +174,18 @@ class ExpenseViewModel(
         }
     }
 
+    fun setMonthlyIncome(income: Double) {
+        viewModelScope.launch {
+            repository.setMonthlyIncome(income)
+        }
+    }
+
+    fun setDailyAlertPercentage(percentage: Int) {
+        viewModelScope.launch {
+            repository.setDailyAlertPercentage(percentage)
+        }
+    }
+
     fun deleteExpense(expense: ExpenseEntity) {
         viewModelScope.launch {
             repository.deleteExpense(expense)
@@ -298,7 +198,6 @@ class ExpenseViewModel(
         }
     }
 
-    // Recurring CRUD
     fun addRecurringExpense(
         title: String,
         amount: Double,
@@ -342,45 +241,8 @@ class ExpenseViewModel(
         }
     }
 
-    // Budget CRUD
-    fun setCategoryBudget(categoryId: String, monthlyLimit: Double) {
-        viewModelScope.launch {
-            repository.setCategoryBudget(categoryId, monthlyLimit)
-        }
-    }
-
-    fun removeCategoryBudget(categoryId: String) {
-        viewModelScope.launch {
-            repository.deleteCategoryBudget(categoryId)
-        }
-    }
-
-    fun addCustomCategory(name: String, iconKey: String, colorHex: Long) {
-        viewModelScope.launch {
-            val id = "custom_" + System.currentTimeMillis()
-            val category = Category(id = id, name = name, iconKey = iconKey, colorHex = colorHex, isCustom = true)
-            repository.addCustomCategory(category)
-        }
-    }
-
-    fun seedDemoTransactions() {
-        viewModelScope.launch {
-            repository.seedStarterExpensesIfEmpty()
-        }
-    }
-
-    fun clearAllData() {
-        viewModelScope.launch {
-            repository.clearAllData()
-            prefs.edit().clear().apply()
-            _currentCurrency.value = AvailableCurrencies.default
-            _isOnboarded.value = false
-            _appLockEnabled.value = false
-        }
-    }
-
     fun formatCurrency(amount: Double): String {
-        val currency = _currentCurrency.value
+        val currency = currentCurrency.value
         val formatter = DecimalFormat("#,##0.00")
         val formattedNumber = formatter.format(amount)
         return when (currency.code) {
@@ -389,106 +251,6 @@ class ExpenseViewModel(
             "GBP", "INR", "JPY", "CNY", "KRW", "ILS", "RUB", "BRL", "TRY" -> "${currency.symbol}$formattedNumber"
             else -> "${currency.symbol} $formattedNumber"
         }
-    }
-
-    internal fun calculateBudgetProgress(
-        allExpenses: List<ExpenseEntity>,
-        budgets: List<com.example.data.local.CategoryBudgetEntity>,
-        customCategories: List<Category>,
-        year: Int,
-        month: Int
-    ): List<CategoryBudgetProgress> {
-        val cal = Calendar.getInstance()
-        val allAvailableCategories = (Category.defaultCategories + customCategories).distinctBy { it.id }
-
-        // Filter expenses for selected month
-        val currentMonthExpenses = allExpenses.filter { item ->
-            cal.timeInMillis = item.timestamp
-            cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month && !item.isIncome
-        }
-
-        val spentByCategory = currentMonthExpenses.groupBy { it.categoryId }
-            .mapValues { (_, items) -> items.sumOf { it.amount } }
-
-        val budgetMap = budgets.associateBy { it.categoryId }
-
-        return allAvailableCategories.map { cat ->
-            val budget = budgetMap[cat.id]
-            val hasBudget = budget != null
-            val limit = budget?.monthlyLimit ?: 0.0
-            val spent = spentByCategory[cat.id] ?: 0.0
-            val remaining = if (hasBudget) limit - spent else 0.0
-            val pct = if (hasBudget && limit > 0) (spent / limit).toFloat() else 0f
-            val isExceeded = hasBudget && spent > limit
-            val isNearLimit = hasBudget && !isExceeded && pct >= 0.80f
-
-            CategoryBudgetProgress(
-                categoryId = cat.id,
-                categoryName = cat.name,
-                categoryIconKey = cat.iconKey,
-                colorHex = cat.colorHex,
-                monthlyLimit = limit,
-                spentAmount = spent,
-                remainingAmount = remaining,
-                progressPercentage = pct,
-                isExceeded = isExceeded,
-                isNearLimit = isNearLimit,
-                hasBudget = hasBudget
-            )
-        }.sortedWith(
-            compareByDescending<CategoryBudgetProgress> { it.hasBudget }
-                .thenByDescending { it.isExceeded }
-                .thenByDescending { it.progressPercentage }
-        )
-    }
-
-    internal fun calculateOverallBudgetSummary(
-        budgetList: List<CategoryBudgetProgress>,
-        year: Int,
-        month: Int
-    ): OverallBudgetSummary {
-        val budgeted = budgetList.filter { it.hasBudget }
-        val totalBudget = budgeted.sumOf { it.monthlyLimit }
-        val totalSpent = budgeted.sumOf { it.spentAmount }
-        val totalRemaining = totalBudget - totalSpent
-        val overallPct = if (totalBudget > 0) (totalSpent / totalBudget).toFloat() else 0f
-
-        val exceededCount = budgeted.count { it.isExceeded }
-        val warningCount = budgeted.count { it.isNearLimit }
-        val onTrackCount = budgeted.count { !it.isExceeded && !it.isNearLimit }
-
-        // Days remaining calculation
-        val cal = Calendar.getInstance()
-        val nowYear = cal.get(Calendar.YEAR)
-        val nowMonth = cal.get(Calendar.MONTH)
-        val nowDay = cal.get(Calendar.DAY_OF_MONTH)
-
-        cal.set(Calendar.YEAR, year)
-        cal.set(Calendar.MONTH, month)
-        val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-        val daysRemaining = when {
-            year < nowYear || (year == nowYear && month < nowMonth) -> 0
-            year == nowYear && month == nowMonth -> (daysInMonth - nowDay + 1).coerceAtLeast(1)
-            else -> daysInMonth
-        }
-
-        val dailyBudgetRemaining = if (daysRemaining > 0 && totalRemaining > 0) {
-            totalRemaining / daysRemaining
-        } else 0.0
-
-        return OverallBudgetSummary(
-            totalBudget = totalBudget,
-            totalSpentInBudgetedCategories = totalSpent,
-            totalRemaining = totalRemaining,
-            overallPercentage = overallPct,
-            budgetedCategoryCount = budgeted.size,
-            exceededCount = exceededCount,
-            warningCount = warningCount,
-            onTrackCount = onTrackCount,
-            daysRemainingInMonth = daysRemaining,
-            dailyBudgetRemaining = dailyBudgetRemaining
-        )
     }
 
     internal fun calculateMonthlyAnalytics(
@@ -506,13 +268,11 @@ class ExpenseViewModel(
 
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
 
-        // Filter for current month (expenses only)
         val currentMonthExpenses = allExpenses.filter { item ->
             cal.timeInMillis = item.timestamp
             cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month && !item.isIncome
         }
 
-        // Filter for previous month (expenses only)
         val prevCal = Calendar.getInstance()
         prevCal.set(Calendar.YEAR, year)
         prevCal.set(Calendar.MONTH, month)
@@ -540,7 +300,6 @@ class ExpenseViewModel(
         val transactionCount = currentMonthExpenses.size
         val dailyAverage = if (daysInMonth > 0) totalSpent / daysInMonth else 0.0
 
-        // Daily spending map
         val dailyMap = mutableMapOf<Int, Double>()
         for (d in 1..daysInMonth) {
             dailyMap[d] = 0.0
@@ -571,7 +330,6 @@ class ExpenseViewModel(
             )
         }
 
-        // Category breakdown
         val categoryGroup = currentMonthExpenses.groupBy { it.categoryId }
         val categoryBreakdowns = categoryGroup.map { (catId, items) ->
             val catTotal = items.sumOf { it.amount }
@@ -588,7 +346,6 @@ class ExpenseViewModel(
             )
         }.sortedByDescending { it.totalAmount }
 
-        // Multi-month trend (last 6 months up to selected month)
         val trends = mutableListOf<MonthlyTrendPoint>()
         val trendCal = Calendar.getInstance()
         val shortMonthFormat = SimpleDateFormat("MMM", Locale.getDefault())
@@ -633,18 +390,5 @@ class ExpenseViewModel(
             dailySpendings = dailySpendings,
             multiMonthTrends = trends
         )
-    }
-}
-
-class ExpenseViewModelFactory(
-    private val application: android.app.Application,
-    private val repository: ExpenseRepository
-) : ViewModelProvider.Factory {
-    @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(ExpenseViewModel::class.java)) {
-            return ExpenseViewModel(application, repository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
     }
 }

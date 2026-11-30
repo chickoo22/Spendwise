@@ -52,7 +52,6 @@ fun OverallBudgetHeroCard(
 
     val isOverBudget = summary.totalRemaining < 0
 
-    // Executive Midnight or Crimson Gradient with Guaranteed High Contrast
     val cardBackground = if (isOverBudget) {
         Brush.linearGradient(
             colors = listOf(Color(0xFF2A1015), Color(0xFF1E0A0D))
@@ -122,7 +121,6 @@ fun OverallBudgetHeroCard(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Big spent vs budget
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -160,7 +158,6 @@ fun OverallBudgetHeroCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Progress Bar
                 LinearProgressIndicator(
                     progress = { animatedProgress },
                     modifier = Modifier
@@ -173,7 +170,6 @@ fun OverallBudgetHeroCard(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Sub-metrics: Daily Allowance remaining, Exceeded vs On Track
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

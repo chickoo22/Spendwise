@@ -127,7 +127,6 @@ fun AddEditExpenseDialog(
                     .padding(24.dp)
                     .verticalScroll(rememberScrollState())
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -144,7 +143,6 @@ fun AddEditExpenseDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Date is optional for a new entry, but always visible when editing.
                         if (isEditing || showMoreDetails) Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -203,7 +201,6 @@ fun AddEditExpenseDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Smart payment-message paste from the clipboard
                 if (!isEditing) {
                     OutlinedButton(
                         onClick = {
@@ -241,7 +238,6 @@ fun AddEditExpenseDialog(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                // Type Toggle: Expense vs Income Credit
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -292,7 +288,6 @@ fun AddEditExpenseDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Amount Input
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = {
@@ -336,7 +331,6 @@ fun AddEditExpenseDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Category Selection
                 Text(
                     text = "Category",
                     style = MaterialTheme.typography.labelLarge,
@@ -479,7 +473,6 @@ fun AddEditExpenseDialog(
                 }
 
                 if (isEditing || showMoreDetails) {
-                // Optional details
                 Text(
                     text = "Payment Method",
                     style = MaterialTheme.typography.labelLarge,
@@ -524,7 +517,6 @@ fun AddEditExpenseDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Notes Optional
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -541,7 +533,6 @@ fun AddEditExpenseDialog(
                 Spacer(modifier = Modifier.height(24.dp))
                 }
 
-                // Action Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

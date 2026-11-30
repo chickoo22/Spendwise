@@ -86,7 +86,6 @@ fun SmartParseExpenseDialog(
                     .padding(24.dp)
                     .fillMaxWidth()
             ) {
-                // Header for shared payment-message import
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

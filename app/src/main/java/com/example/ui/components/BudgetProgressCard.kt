@@ -56,7 +56,6 @@ fun BudgetProgressCard(
 
     val catColor = Color(progress.colorHex)
 
-    // Dynamic color for health state
     val statusColor = when {
         progress.isExceeded -> MaterialTheme.colorScheme.error
         progress.isNearLimit -> Color(0xFFF59E0B) // Warning amber
@@ -81,7 +80,6 @@ fun BudgetProgressCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header Row: Category Icon, Name, and Status Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -130,7 +128,6 @@ fun BudgetProgressCard(
                     }
                 }
 
-                // Health Badge or Set Limit Button
                 if (progress.hasBudget) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -193,9 +190,7 @@ fun BudgetProgressCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Progress Bar & Amounts
             if (progress.hasBudget) {
-                // Progress Bar
                 LinearProgressIndicator(
                     progress = { animatedProgress },
                     modifier = Modifier
@@ -208,7 +203,6 @@ fun BudgetProgressCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Spent vs Remaining row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -257,7 +251,6 @@ fun BudgetProgressCard(
                     }
                 }
             } else {
-                // Not budgeted yet
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

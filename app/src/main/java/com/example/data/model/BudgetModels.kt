@@ -8,9 +8,9 @@ data class CategoryBudgetProgress(
     val monthlyLimit: Double,
     val spentAmount: Double,
     val remainingAmount: Double,
-    val progressPercentage: Float, // 0.0 to 1.0+ (can exceed 1.0)
+    val progressPercentage: Float,
     val isExceeded: Boolean,
-    val isNearLimit: Boolean, // >= 80% and < 100%
+    val isNearLimit: Boolean,
     val hasBudget: Boolean = true
 )
 

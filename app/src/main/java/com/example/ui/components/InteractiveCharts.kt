@@ -62,10 +62,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Interactive Donut Chart showing spending breakdown by category.
- * Tapping on slices highlights them and reveals exact category spending in center/detail.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InteractiveCategoryDonutChart(
@@ -169,7 +165,6 @@ fun InteractiveCategoryDonutChart(
                                         var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
                                         if (angle < 0) angle += 360f
 
-                                        // Sweep through categories
                                         var currentStartAngle = 270f
                                         var found: CategorySpending? = null
                                         for (item in categoryBreakdowns) {
@@ -224,7 +219,6 @@ fun InteractiveCategoryDonutChart(
                         }
                     }
 
-                    // Center Content Info
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -274,7 +268,6 @@ fun InteractiveCategoryDonutChart(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Interactive Legend Chips
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -325,10 +318,6 @@ fun InteractiveCategoryDonutChart(
     }
 }
 
-/**
- * Interactive Daily Spending Bar Chart.
- * Displays each day's expenses in a scrollable bar chart with peak indicator and bar tap tooltips.
- */
 @Composable
 fun InteractiveDailyBarChart(
     dailySpendings: List<DailySpending>,
@@ -422,14 +411,12 @@ fun InteractiveDailyBarChart(
                                 selectedDay = if (selectedDay == dayItem) null else dayItem
                             }
                     ) {
-                        // Bar Container
                         Box(
                             modifier = Modifier
                                 .height(140.dp)
                                 .width(18.dp),
                             contentAlignment = Alignment.BottomCenter
                         ) {
-                            // Background track
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -437,7 +424,6 @@ fun InteractiveDailyBarChart(
                                     .background(barBaseColor.copy(alpha = 0.4f))
                             )
 
-                            // Active Fill Bar
                             val barColor = when {
                                 dayItem.isHighest -> peakColor
                                 isSelected -> MaterialTheme.colorScheme.secondary
@@ -457,7 +443,6 @@ fun InteractiveDailyBarChart(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // Day label
                         Text(
                             text = "${dayItem.dayOfMonth}",
                             style = MaterialTheme.typography.labelSmall,
@@ -471,7 +456,6 @@ fun InteractiveDailyBarChart(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Chart Indicator legend
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -490,9 +474,6 @@ fun InteractiveDailyBarChart(
     }
 }
 
-/**
- * Interactive 6-Month Spending Trend Line & Area Chart.
- */
 @Composable
 fun InteractiveMultiMonthTrendChart(
     trends: List<MonthlyTrendPoint>,
@@ -602,7 +583,6 @@ fun InteractiveMultiMonthTrendChart(
                             Offset(x, y)
                         }
 
-                        // Draw smooth filled gradient under curve
                         val fillPath = Path()
                         fillPath.moveTo(points.first().x, points.first().y)
                         for (i in 0 until points.size - 1) {
@@ -626,7 +606,6 @@ fun InteractiveMultiMonthTrendChart(
                             )
                         )
 
-                        // Draw curve line
                         val strokePath = Path()
                         strokePath.moveTo(points.first().x, points.first().y)
                         for (i in 0 until points.size - 1) {
@@ -643,7 +622,6 @@ fun InteractiveMultiMonthTrendChart(
                             style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
                         )
 
-                        // Draw points
                         points.forEachIndexed { i, offset ->
                             val isTapped = activePoint?.month == trends[i].month && activePoint?.year == trends[i].year
                             val isCurrentMonth = trends[i].month == currentMonthIndex
@@ -665,7 +643,6 @@ fun InteractiveMultiMonthTrendChart(
                     }
                 }
 
-                // Month labels along X axis
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
