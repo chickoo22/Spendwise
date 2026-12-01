@@ -170,7 +170,7 @@ fun ExpenseItemCard(
                     text = if (expense.isIncome) "+ " + formatCurrency(expense.amount) else "- " + formatCurrency(expense.amount),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (expense.isIncome) Color(0xFF10B981) else MaterialTheme.colorScheme.error
+                    color = if (expense.isIncome) Color(0xFF10B981) else Color(0xFFE53935)
                 )
 
                 Box {

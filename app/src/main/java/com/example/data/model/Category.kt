@@ -9,12 +9,16 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Percent
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -34,6 +38,10 @@ data class Category(
             return when (key) {
                 "restaurant" -> Icons.Default.Restaurant
                 "groceries" -> Icons.Default.ShoppingCart
+                "salary" -> Icons.Default.Work
+                "investment" -> Icons.Default.TrendingUp
+                "bonus" -> Icons.Default.Star
+                "interest" -> Icons.Default.Percent
                 "transport" -> Icons.Default.DirectionsCar
                 "housing" -> Icons.Default.Home
                 "utilities" -> Icons.Default.Bolt
@@ -64,11 +72,11 @@ data class Category(
         )
 
         val incomeCategories = listOf(
-            Category("salary", "Salary", "finance", 0xFF43A047L),
-            Category("investment", "Investment", "finance", 0xFF1E88E5L),
-            Category("bonus", "Bonus", "finance", 0xFFE53935L),
-            Category("interest_income", "Interest Income", "finance", 0xFF8E24AAL),
-            Category("rental_income", "Rental Income", "housing", 0xFF8E24AAL)
+            Category("salary", "Salary", "salary", 0xFF43A047L),
+            Category("investment", "Investment", "investment", 0xFF1E88E5L),
+            Category("bonus", "Bonus", "bonus", 0xFFE53935L),
+            Category("interest_income", "Interest Income", "interest", 0xFF8E24AAL),
+            Category("rental_income", "Rental Income", "housing", 0xFF00897BL)
         )
 
         fun findById(id: String, customCategories: List<Category> = emptyList()): Category {
