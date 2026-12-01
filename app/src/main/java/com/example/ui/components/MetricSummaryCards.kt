@@ -48,8 +48,8 @@ fun MonthlyHeroSummaryCard(
 ) {
     val cardBackgroundBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF0F172A),
-            Color(0xFF1E293B)
+            Color(0xFF333333),
+            Color(0xFF111111)
         )
     )
 
@@ -59,7 +59,7 @@ fun MonthlyHeroSummaryCard(
             .testTag("monthly_hero_summary_card"),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.dp, Color(0xFF334155)),
+        border = BorderStroke(1.dp, Color(0xFF555555)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Box(
@@ -82,13 +82,13 @@ fun MonthlyHeroSummaryCard(
                             modifier = Modifier
                                 .size(30.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF334155)),
+                                .background(Color(0xFF444444)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CreditCard,
                                 contentDescription = null,
-                                tint = Color(0xFFCBD5E1),
+                                tint = Color(0xFFDDDDDD),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -98,14 +98,14 @@ fun MonthlyHeroSummaryCard(
                                 text = "TOTAL SPENT",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF94A3B8),
+                                color = Color(0xFFAAAAAA),
                                 letterSpacing = 1.sp
                             )
                             Text(
                                 text = analytics.monthTitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFE2E8F0)
+                                color = Color(0xFFEEEEEE)
                             )
                         }
                     }
@@ -115,10 +115,10 @@ fun MonthlyHeroSummaryCard(
                         val isIncrease = pct > 0
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isIncrease) Color(0xFF3B1219) else Color(0xFF063321),
+                            color = if (isIncrease) Color(0xFF555555) else Color(0xFF333333),
                             border = BorderStroke(
                                 1.dp,
-                                if (isIncrease) Color(0xFF7F1D1D) else Color(0xFF065F46)
+                                if (isIncrease) Color(0xFF777777) else Color(0xFF444444)
                             )
                         ) {
                             Row(
@@ -129,14 +129,14 @@ fun MonthlyHeroSummaryCard(
                                 Icon(
                                     imageVector = if (isIncrease) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
                                     contentDescription = null,
-                                    tint = if (isIncrease) Color(0xFFFCA5A5) else Color(0xFF6EE7B7),
+                                    tint = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = String.format("%s%.1f%% vs prev", if (isIncrease) "+" else "", pct),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isIncrease) Color(0xFFFCA5A5) else Color(0xFF6EE7B7),
+                                    color = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
                                     fontSize = 11.sp
                                 )
                             }
@@ -156,7 +156,7 @@ fun MonthlyHeroSummaryCard(
                             text = "TOTAL SPENT",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFAAAAAA),
                             fontSize = 11.sp
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -177,7 +177,7 @@ fun MonthlyHeroSummaryCard(
                             text = "TOTAL INCOME",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF94A3B8),
+                            color = Color(0xFFAAAAAA),
                             fontSize = 11.sp
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -186,7 +186,7 @@ fun MonthlyHeroSummaryCard(
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.ExtraBold
                             ),
-                            color = Color(0xFF34D399)
+                            color = Color(0xFFCCCCCC)
                         )
                     }
                 }
@@ -194,7 +194,7 @@ fun MonthlyHeroSummaryCard(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 HorizontalDivider(
-                    color = Color(0xFF334155).copy(alpha = 0.6f),
+                    color = Color(0xFF555555).copy(alpha = 0.6f),
                     thickness = 1.dp
                 )
 
@@ -244,13 +244,13 @@ private fun MetricIndicator(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF94A3B8),
+                tint = Color(0xFFAAAAAA),
                 modifier = Modifier.size(13.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF94A3B8),
+                color = Color(0xFFAAAAAA),
                 fontSize = 11.sp
             )
         }
@@ -259,7 +259,7 @@ private fun MetricIndicator(
             text = value,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFFF1F5F9),
+            color = Color(0xFFEEEEEE),
             fontSize = 12.sp
         )
     }

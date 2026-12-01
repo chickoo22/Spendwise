@@ -59,13 +59,14 @@ object BudgetNotificationManager {
         context: Context,
         spentToday: Double,
         dailyAllowance: Double,
-        thresholdPct: Int
+        thresholdPct: Int,
+        currencySymbol: String = "$"
     ) {
         if (!hasNotificationPermission(context)) return
         createNotificationChannels(context)
 
         val title = "⚠️ Daily Budget Alert ($thresholdPct% Reached)"
-        val message = "You've spent $${String.format(Locale.getDefault(), "%.2f", spentToday)} today out of your $${String.format(Locale.getDefault(), "%.2f", dailyAllowance)} daily allowance."
+        val message = "You've spent $currencySymbol${String.format(Locale.getDefault(), "%.2f", spentToday)} today out of your $currencySymbol${String.format(Locale.getDefault(), "%.2f", dailyAllowance)} daily allowance."
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_ALERTS)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -86,13 +87,14 @@ object BudgetNotificationManager {
     fun showNightlySummaryNotification(
         context: Context,
         spentToday: Double,
-        remainingToday: Double
+        remainingToday: Double,
+        currencySymbol: String = "$"
     ) {
         if (!hasNotificationPermission(context)) return
         createNotificationChannels(context)
 
         val title = "🌙 Nightly Spending Summary"
-        val message = "Today you spent $${String.format(Locale.getDefault(), "%.2f", spentToday)}. Remaining today: $${String.format(Locale.getDefault(), "%.2f", remainingToday)}."
+        val message = "Today you spent $currencySymbol${String.format(Locale.getDefault(), "%.2f", spentToday)}. Remaining today: $currencySymbol${String.format(Locale.getDefault(), "%.2f", remainingToday)}."
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_SUMMARY)
             .setSmallIcon(android.R.drawable.ic_menu_today)

@@ -50,25 +50,25 @@ data class Category(
         }
 
         val defaultCategories = listOf(
-            Category("food", "Food & Dining", "restaurant", 0xFFEF4444L),
-            Category("groceries", "Groceries", "groceries", 0xFFF97316L),
-            Category("transport", "Transportation", "transport", 0xFF3B82F6L),
-            Category("housing", "Housing & Rent", "housing", 0xFF6366F1L),
-            Category("utilities", "Bills & Utilities", "utilities", 0xFFEAB308L),
-            Category("entertainment", "Entertainment", "entertainment", 0xFFA855F7L),
-            Category("shopping", "Shopping", "shopping", 0xFFEC4899L),
-            Category("health", "Health & Medical", "health", 0xFF10B981L),
-            Category("education", "Education", "education", 0xFF06B6D4L),
-            Category("travel", "Travel & Vacation", "travel", 0xFF14B8A6L),
-            Category("subscriptions", "Subscriptions", "subscriptions", 0xFF8B5CF6L)
+            Category("food", "Food & Dining", "restaurant", 0xFFE53935L),       // red
+            Category("groceries", "Groceries", "groceries", 0xFF43A047L),       // green
+            Category("transport", "Transportation", "transport", 0xFF1E88E5L),  // blue
+            Category("housing", "Housing & Rent", "housing", 0xFF8E24AAL),      // purple
+            Category("utilities", "Bills & Utilities", "utilities", 0xFFF4511EL), // deep orange
+            Category("entertainment", "Entertainment", "entertainment", 0xFFD81B60L), // pink
+            Category("shopping", "Shopping", "shopping", 0xFF039BE5L),          // light blue
+            Category("health", "Health & Medical", "health", 0xFF00897BL),      // teal
+            Category("education", "Education", "education", 0xFF3949ABL),       // indigo
+            Category("travel", "Travel & Vacation", "travel", 0xFF00ACC1L),     // cyan
+            Category("subscriptions", "Subscriptions", "subscriptions", 0xFF7CB342L) // light green
         )
 
         val incomeCategories = listOf(
-            Category("salary", "Salary", "finance", 0xFF10B981L),
-            Category("investment", "Investment", "finance", 0xFF3B82F6L),
-            Category("bonus", "Bonus", "finance", 0xFFF97316L),
-            Category("interest_income", "Interest Income", "finance", 0xFF8B5CF6L),
-            Category("rental_income", "Rental Income", "housing", 0xFFEC4899L)
+            Category("salary", "Salary", "finance", 0xFF43A047L),
+            Category("investment", "Investment", "finance", 0xFF1E88E5L),
+            Category("bonus", "Bonus", "finance", 0xFFE53935L),
+            Category("interest_income", "Interest Income", "finance", 0xFF8E24AAL),
+            Category("rental_income", "Rental Income", "housing", 0xFF8E24AAL)
         )
 
         fun findById(id: String, customCategories: List<Category> = emptyList()): Category {

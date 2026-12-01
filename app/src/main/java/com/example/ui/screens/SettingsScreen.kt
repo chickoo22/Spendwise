@@ -1,11 +1,8 @@
 package com.example.ui.screens
 
-import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,15 +82,12 @@ fun SettingsScreen(
     isDeviceSecure: Boolean = false,
     onCurrencyChange: (Currency) -> Unit,
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit,
-    onSeedDemoData: () -> Unit,
     onDeleteCustomCategory: (String) -> Unit = {},
     onClearAllData: () -> Unit,
     onAddRecurring: (title: String, amount: Double, category: Category, frequency: String, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
     onUpdateRecurring: (RecurringExpenseEntity) -> Unit = {},
     onDeleteRecurring: (RecurringExpenseEntity) -> Unit = {},
     onAppLockEnabledChange: (Boolean) -> Unit = {},
-    onMonthlyIncomeChange: (Double) -> Unit = {},
-    onDailyAlertPercentageChange: (Int) -> Unit = {},
     formatCurrency: (Double) -> String = { "$$it" }
 ) {
     if (uiState.isLoading) {
@@ -115,18 +109,11 @@ fun SettingsScreen(
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showCurrencyLockedDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
-    var showSeedConfirm by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showExportCsvDialog by remember { mutableStateOf(false) }
     var showRecurringDialog by remember { mutableStateOf(false) }
-    var showIncomeDialog by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
-    var incomeInput by remember { mutableStateOf(uiState.monthlyIncome.toString()) }
-    var alertPctInput by remember { mutableStateOf(uiState.dailyAlertPercentage.toString()) }
 
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
 
     Scaffold { innerPadding ->
         LazyColumn(
@@ -151,62 +138,6 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
 
-            item {
-                Text(
-                    text = "Income & Daily Alerts",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable {
-                            incomeInput = uiState.monthlyIncome.toString()
-                            alertPctInput = uiState.dailyAlertPercentage.toString()
-                            showIncomeDialog = true
-                        },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = "Monthly Budget & Alerts",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Budget: ${formatCurrency(uiState.monthlyIncome)} | Alert at ${uiState.dailyAlertPercentage}% daily spend",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(20.dp))
-            }
 
             item {
                 Text(
@@ -605,45 +536,6 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { showSeedConfirm = true }
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.RestartAlt,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Load Sample Transactions",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Populates realistic expenses for testing charts",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { showClearConfirm = true }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -881,50 +773,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showIncomeDialog) {
-        AlertDialog(
-            onDismissRequest = { showIncomeDialog = false },
-            title = { Text("Configure Monthly Budget & Alerts") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Enter your total monthly budget to compute your daily allowance and enable budget alerts.")
-                    OutlinedTextField(
-                        value = incomeInput,
-                        onValueChange = { incomeInput = it },
-                        label = { Text("Monthly Budget (${currentCurrency.symbol})") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = alertPctInput,
-                        onValueChange = { alertPctInput = it },
-                        label = { Text("Alert Threshold (%) e.g. 80") },
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val inc = (incomeInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                    val pct = (alertPctInput.toIntOrNull() ?: 80).coerceIn(1, 100)
-                    onMonthlyIncomeChange(inc)
-                    onDailyAlertPercentageChange(pct)
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-
-                    showIncomeDialog = false
-                }) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showIncomeDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
 
     if (showAddCategoryDialog) {
         var catName by remember { mutableStateOf("") }
@@ -1022,29 +870,6 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddCategoryDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    if (showSeedConfirm) {
-        AlertDialog(
-            onDismissRequest = { showSeedConfirm = false },
-            title = { Text("Load Sample Transactions?") },
-            text = { Text("This adds sample transactions to your data for testing charts and features. Your existing data will not be affected.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showSeedConfirm = false
-                        onSeedDemoData()
-                    }
-                ) {
-                    Text("Load Samples", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSeedConfirm = false }) {
                     Text("Cancel")
                 }
             }

@@ -19,7 +19,10 @@ object SmartExpenseParser {
         """(?i)(?:₹|rs\.?|inr|\$|usd|€|eur|£|gbp)\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
     )
     private val actionAmountPattern = Regex(
-        """(?i)\b(?:paid|spent|debited|charged|payment(?:\s+of)?|amount)\b\s*(?:is|:|of|by)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
+        """(?i)\b(?:paid|spent|debited|charged|payment(?:\s+of)?|amount|transferred?|sent|withdrawn|deducted)\b\s*(?:is|:|of|by)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
+    )
+    private val colonAmountPattern = Regex(
+        """(?i)\b(?:amount|total|txn(?:\s+amount)?|transaction(?:\s+amount)?|payment)\s*(?:is\s*|[:=])\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
     )
     private val merchantPattern = Regex(
         """(?i)\b(?:paid|payment(?:\s+of)?|spent|debited|charged)\b.*?\b(?:to|at|for)\s+([a-z][a-z0-9 .&'_-]{1,60})"""
@@ -61,7 +64,10 @@ object SmartExpenseParser {
     }
 
     private fun extractAmount(text: String): Double {
-        val match = currencyAmountPattern.find(text) ?: actionAmountPattern.find(text) ?: return 0.0
+        val match = currencyAmountPattern.find(text)
+            ?: actionAmountPattern.find(text)
+            ?: colonAmountPattern.find(text)
+            ?: return 0.0
         return match.groupValues[1].replace(",", "").toDoubleOrNull() ?: 0.0
     }
 

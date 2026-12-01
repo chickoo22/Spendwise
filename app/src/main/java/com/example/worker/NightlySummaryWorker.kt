@@ -38,11 +38,13 @@ class NightlySummaryWorker @AssistedInject constructor(
 
             val monthlyIncome = userSettingDao.getSettingDirect("monthly_income")?.toDoubleOrNull() ?: 0.0
             val dailyAllowance = if (daysInMonth > 0) monthlyIncome / daysInMonth else 0.0
+            val currencySymbol = userSettingDao.getSettingDirect("currency_symbol") ?: "$"
 
             BudgetNotificationManager.showNightlySummaryNotification(
                 context = applicationContext,
                 spentToday = spentToday,
-                remainingToday = dailyAllowance - spentToday
+                remainingToday = dailyAllowance - spentToday,
+                currencySymbol = currencySymbol
             )
 
             Result.success()

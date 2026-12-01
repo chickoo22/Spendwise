@@ -2,13 +2,11 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.viewModelScope
-import com.example.data.local.CategoryBudgetEntity
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.RecurringExpenseEntity
 import com.example.data.model.Category
 import com.example.data.model.Currency
 import com.example.data.model.MonthlyAnalytics
-import com.example.data.model.OverallBudgetSummary
 import com.example.data.repository.ExpenseRepository
 import java.util.Calendar
 import com.example.util.ParsedExpense
@@ -34,7 +32,8 @@ data class HomeUiState(
     val searchQuery: String = "",
     val selectedCategoryFilter: String? = null,
     val totalExpenseCount: Int = 0,
-    val overallBudgetSummary: OverallBudgetSummary? = null
+    val monthlyIncome: Double = 0.0,
+    val dailyAlertPercentage: Int = 80
 )
 
 @HiltViewModel
@@ -56,8 +55,9 @@ class HomeViewModel @Inject constructor(
             arrayOf(y, m, r, s)
         },
         combine(_searchQuery, _selectedCategoryFilter) { q, f -> Pair(q, f) },
-        allBudgets
-    ) { arr1, arr2, filters, budgets ->
+        combine(monthlyIncome, dailyAlertPercentage) { inc, pct -> Pair(inc, pct) }
+    ) { arr1, arr2, filters, budget ->
+
         val allExpensesList = arr1[1] as List<ExpenseEntity>
         val customCats = arr1[3] as List<Category>
         val year = arr2[0] as Int
@@ -65,15 +65,18 @@ class HomeViewModel @Inject constructor(
         val query = filters.first
         val categoryFilter = filters.second
 
-        val filteredExpenses = allExpensesList.filter { expense ->
+        val cal = Calendar.getInstance()
+        val monthExpenses = allExpensesList.filter { expense ->
+            cal.timeInMillis = expense.timestamp
+            cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month
+        }
+        val filteredExpenses = monthExpenses.filter { expense ->
             val matchesQuery = query.isBlank() ||
                 expense.title.contains(query, ignoreCase = true) ||
                 expense.notes.contains(query, ignoreCase = true)
             val matchesCategory = categoryFilter == null || expense.categoryId == categoryFilter
             matchesQuery && matchesCategory
         }
-
-        val budgetSummary = computeBudgetSummary(allExpensesList, budgets, customCats, year, month)
 
         HomeUiState(
             isLoading = false,
@@ -87,8 +90,9 @@ class HomeViewModel @Inject constructor(
             sharedParsedExpense = arr2[3] as ParsedExpense?,
             searchQuery = query,
             selectedCategoryFilter = categoryFilter,
-            totalExpenseCount = allExpensesList.size,
-            overallBudgetSummary = budgetSummary
+            totalExpenseCount = monthExpenses.size,
+            monthlyIncome = budget.first,
+            dailyAlertPercentage = budget.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -122,81 +126,5 @@ class HomeViewModel @Inject constructor(
 
     fun dismissSharedExpense() {
         _sharedParsedExpense.value = null
-    }
-
-    private fun computeBudgetSummary(
-        expenses: List<ExpenseEntity>,
-        budgets: List<CategoryBudgetEntity>,
-        customCats: List<Category>,
-        year: Int,
-        month: Int
-    ): OverallBudgetSummary? {
-        val budgetMap = budgets.associateBy { it.categoryId }
-        if (budgetMap.isEmpty()) return null
-
-        val cal = Calendar.getInstance()
-        val monthExpenses = expenses.filter { item ->
-            cal.timeInMillis = item.timestamp
-            cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month && !item.isIncome
-        }
-        val spentByCategory = monthExpenses.groupBy { it.categoryId }
-            .mapValues { (_, items) -> items.sumOf { it.amount } }
-
-        val allCats = (Category.defaultCategories + customCats).distinctBy { it.id }
-        var totalBudget = 0.0
-        var totalSpent = 0.0
-        var exceededCount = 0
-        var warningCount = 0
-        var onTrackCount = 0
-        var budgetedCount = 0
-
-        for (cat in allCats) {
-            val budget = budgetMap[cat.id] ?: continue
-            budgetedCount++
-            val limit = budget.monthlyLimit
-            val spent = spentByCategory[cat.id] ?: 0.0
-            totalBudget += limit
-            totalSpent += spent
-            val pct = if (limit > 0) (spent / limit).toFloat() else 0f
-            when {
-                spent > limit -> exceededCount++
-                pct >= 0.80f -> warningCount++
-                else -> onTrackCount++
-            }
-        }
-
-        if (budgetedCount == 0) return null
-
-        val totalRemaining = totalBudget - totalSpent
-        val overallPct = if (totalBudget > 0) (totalSpent / totalBudget).toFloat() else 0f
-
-        val nowCal = Calendar.getInstance()
-        val nowYear = nowCal.get(Calendar.YEAR)
-        val nowMonth = nowCal.get(Calendar.MONTH)
-        val nowDay = nowCal.get(Calendar.DAY_OF_MONTH)
-        cal.set(Calendar.YEAR, year)
-        cal.set(Calendar.MONTH, month)
-        val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val daysRemaining = when {
-            year < nowYear || (year == nowYear && month < nowMonth) -> 0
-            year == nowYear && month == nowMonth -> (daysInMonth - nowDay + 1).coerceAtLeast(1)
-            else -> daysInMonth
-        }
-        val dailyBudgetRemaining = if (daysRemaining > 0 && totalRemaining > 0) {
-            totalRemaining / daysRemaining
-        } else 0.0
-
-        return OverallBudgetSummary(
-            totalBudget = totalBudget,
-            totalSpentInBudgetedCategories = totalSpent,
-            totalRemaining = totalRemaining,
-            overallPercentage = overallPct,
-            budgetedCategoryCount = budgetedCount,
-            exceededCount = exceededCount,
-            warningCount = warningCount,
-            onTrackCount = onTrackCount,
-            daysRemainingInMonth = daysRemaining,
-            dailyBudgetRemaining = dailyBudgetRemaining
-        )
     }
 }

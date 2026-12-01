@@ -23,10 +23,9 @@ import com.example.data.model.Currency
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CurrencyOnboardingScreen(
-    onCurrencySelected: (Currency, Boolean) -> Unit
+    onCurrencySelected: (Currency) -> Unit
 ) {
     var selectedCurrency by remember { mutableStateOf(AvailableCurrencies.default) }
-    var includeSampleData by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -43,35 +42,9 @@ fun CurrencyOnboardingScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { includeSampleData = !includeSampleData }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = includeSampleData,
-                            onCheckedChange = { includeSampleData = it },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.testTag("seed_demo_checkbox")
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Include sample transaction data to preview charts & budgets",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
                     Button(
                         onClick = {
-                            onCurrencySelected(selectedCurrency, includeSampleData)
+                            onCurrencySelected(selectedCurrency)
                         },
                         modifier = Modifier
                             .fillMaxWidth()

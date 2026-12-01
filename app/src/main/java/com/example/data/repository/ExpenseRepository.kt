@@ -76,11 +76,13 @@ class ExpenseRepository(
         val thresholdAmount = dailyAllowance * (thresholdPct / 100.0)
 
         if (spentToday >= thresholdAmount && dailyAllowance > 0.0) {
+            val currencySymbol = getCurrencyDirect()?.second ?: "$"
             com.example.util.BudgetNotificationManager.showThresholdBreachNotification(
                 context = context,
                 spentToday = spentToday,
                 dailyAllowance = dailyAllowance,
-                thresholdPct = thresholdPct
+                thresholdPct = thresholdPct,
+                currencySymbol = currencySymbol
             )
         }
     }
@@ -263,67 +265,6 @@ class ExpenseRepository(
     }
 
     suspend fun seedStarterExpensesIfEmpty() {
-        val cal = Calendar.getInstance()
-        val currentMonth = cal.get(Calendar.MONTH)
-        val currentYear = cal.get(Calendar.YEAR)
-
-        val starter = mutableListOf<ExpenseEntity>()
-
-        fun timeForDay(day: Int, hour: Int = 12): Long {
-            val c = Calendar.getInstance()
-            c.set(Calendar.YEAR, currentYear)
-            c.set(Calendar.MONTH, currentMonth)
-            val maxDay = c.getActualMaximum(Calendar.DAY_OF_MONTH)
-            c.set(Calendar.DAY_OF_MONTH, if (day > maxDay) maxDay else day)
-            c.set(Calendar.HOUR_OF_DAY, hour)
-            c.set(Calendar.MINUTE, 0)
-            c.set(Calendar.SECOND, 0)
-            return c.timeInMillis
-        }
-
-        fun timeForPrevMonth(day: Int): Long {
-            val c = Calendar.getInstance()
-            c.set(Calendar.YEAR, currentYear)
-            c.set(Calendar.MONTH, currentMonth)
-            c.add(Calendar.MONTH, -1)
-            val maxDay = c.getActualMaximum(Calendar.DAY_OF_MONTH)
-            c.set(Calendar.DAY_OF_MONTH, if (day > maxDay) maxDay else day)
-            return c.timeInMillis
-        }
-
-        starter.addAll(
-            listOf(
-                ExpenseEntity(title = "Monthly Apartment Rent", amount = 850.00, categoryId = "housing", categoryName = "Housing & Rent", categoryIcon = "housing", categoryColor = 0xFF6366F1L, timestamp = timeForDay(1, 9), paymentMethod = "Bank Transfer", notes = "October Rent"),
-                ExpenseEntity(title = "Whole Foods Groceries", amount = 84.50, categoryId = "groceries", categoryName = "Groceries", categoryIcon = "groceries", categoryColor = 0xFFF97316L, timestamp = timeForDay(3, 15), paymentMethod = "Card", notes = "Weekly vegetables & fruits"),
-                ExpenseEntity(title = "Electric & Water Bill", amount = 95.20, categoryId = "utilities", categoryName = "Utilities", categoryIcon = "utilities", categoryColor = 0xFF06B6D4L, timestamp = timeForDay(5, 10), paymentMethod = "UPI", notes = "Monthly utilities"),
-                ExpenseEntity(title = "Team Lunch at Bistro", amount = 42.00, categoryId = "food", categoryName = "Food & Dining", categoryIcon = "restaurant", categoryColor = 0xFFEF4444L, timestamp = timeForDay(7, 13), paymentMethod = "Card", notes = "Client lunch meeting"),
-                ExpenseEntity(title = "Uber Ride to Office", amount = 18.50, categoryId = "transport", categoryName = "Transportation", categoryIcon = "transport", categoryColor = 0xFF3B82F6L, timestamp = timeForDay(9, 8), paymentMethod = "UPI", notes = "Morning commute"),
-                ExpenseEntity(title = "Spotify & Netflix", amount = 24.98, categoryId = "subscriptions", categoryName = "Subscriptions", categoryIcon = "subscriptions", categoryColor = 0xFF8B5CF6L, timestamp = timeForDay(10, 12), paymentMethod = "Card", notes = "Monthly streaming"),
-                ExpenseEntity(title = "Cinema & Popcorn", amount = 35.00, categoryId = "entertainment", categoryName = "Entertainment", categoryIcon = "entertainment", categoryColor = 0xFFF59E0BL, timestamp = timeForDay(12, 19), paymentMethod = "Card", notes = "Movie night"),
-                ExpenseEntity(title = "Supermarket Restock", amount = 64.80, categoryId = "groceries", categoryName = "Groceries", categoryIcon = "groceries", categoryColor = 0xFFF97316L, timestamp = timeForDay(14), paymentMethod = "Card", notes = "Produce and dairy"),
-                ExpenseEntity(title = "Pharmacy & Vitamins", amount = 28.40, categoryId = "health", categoryName = "Health & Medical", categoryIcon = "health", categoryColor = 0xFF10B981L, timestamp = timeForDay(16), paymentMethod = "Cash", notes = "CVS prescription"),
-                ExpenseEntity(title = "New Running Shoes", amount = 110.00, categoryId = "shopping", categoryName = "Shopping", categoryIcon = "shopping", categoryColor = 0xFFEC4899L, timestamp = timeForDay(18), paymentMethod = "Card", notes = "Nike store sale"),
-                ExpenseEntity(title = "Coffee & Bagels", amount = 12.50, categoryId = "food", categoryName = "Food & Dining", categoryIcon = "restaurant", categoryColor = 0xFFEF4444L, timestamp = timeForDay(20), paymentMethod = "UPI", notes = "Morning cafe stop"),
-                ExpenseEntity(title = "Metro Transit Pass", amount = 30.00, categoryId = "transport", categoryName = "Transportation", categoryIcon = "transport", categoryColor = 0xFF3B82F6L, timestamp = timeForDay(22), paymentMethod = "Card", notes = "Weekly transit pass"),
-                ExpenseEntity(title = "Online Course", amount = 49.00, categoryId = "education", categoryName = "Education", categoryIcon = "education", categoryColor = 0xFF06B6D4L, timestamp = timeForDay(24), paymentMethod = "Card", notes = "Kotlin Android Masterclass"),
-                ExpenseEntity(title = "Last Month Rent", amount = 850.00, categoryId = "housing", categoryName = "Housing & Rent", categoryIcon = "housing", categoryColor = 0xFF6366F1L, timestamp = timeForPrevMonth(1), paymentMethod = "Bank Transfer", notes = "Previous rent"),
-                ExpenseEntity(title = "Grocery Supplies", amount = 195.40, categoryId = "groceries", categoryName = "Groceries", categoryIcon = "groceries", categoryColor = 0xFFF97316L, timestamp = timeForPrevMonth(10), paymentMethod = "Card", notes = "Costco bulk"),
-                ExpenseEntity(title = "Car Service & Oil", amount = 160.00, categoryId = "transport", categoryName = "Transportation", categoryIcon = "transport", categoryColor = 0xFF3B82F6L, timestamp = timeForPrevMonth(15), paymentMethod = "Card", notes = "Oil change"),
-                ExpenseEntity(title = "Dining Out", amount = 88.00, categoryId = "food", categoryName = "Food & Dining", categoryIcon = "restaurant", categoryColor = 0xFFEF4444L, timestamp = timeForPrevMonth(20), paymentMethod = "Card", notes = "Birthday dinner")
-            )
-        )
-
-        expenseDao.insertExpenses(starter)
-
-        val starterBudgets = listOf(
-            CategoryBudgetEntity("groceries", 250.00),
-            CategoryBudgetEntity("food", 150.00),
-            CategoryBudgetEntity("transport", 100.00),
-            CategoryBudgetEntity("housing", 900.00),
-            CategoryBudgetEntity("utilities", 120.00),
-            CategoryBudgetEntity("entertainment", 60.00),
-            CategoryBudgetEntity("shopping", 100.00)
-        )
-        categoryBudgetDao.insertBudgets(starterBudgets)
+        // Disabled completely
     }
 }

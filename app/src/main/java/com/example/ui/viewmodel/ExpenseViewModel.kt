@@ -16,6 +16,7 @@ import com.example.data.repository.ExpenseRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
@@ -280,8 +281,10 @@ abstract class ExpenseViewModel(
         }
 
         val prevCal = Calendar.getInstance()
+        prevCal.clear()
         prevCal.set(Calendar.YEAR, year)
         prevCal.set(Calendar.MONTH, month)
+        prevCal.set(Calendar.DAY_OF_MONTH, 1)
         prevCal.add(Calendar.MONTH, -1)
         val prevYear = prevCal.get(Calendar.YEAR)
         val prevMonth = prevCal.get(Calendar.MONTH)
@@ -356,6 +359,7 @@ abstract class ExpenseViewModel(
         val trendCal = Calendar.getInstance()
         val shortMonthFormat = SimpleDateFormat("MMM", Locale.getDefault())
         for (i in 5 downTo 0) {
+            trendCal.clear()
             trendCal.set(Calendar.YEAR, year)
             trendCal.set(Calendar.MONTH, month)
             trendCal.set(Calendar.DAY_OF_MONTH, 1)

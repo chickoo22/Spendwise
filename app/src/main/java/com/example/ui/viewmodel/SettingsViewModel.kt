@@ -64,14 +64,11 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState(isLoading = true)
     )
 
-    fun completeOnboardingWithCurrency(currency: Currency, seedDemoData: Boolean = true) {
+    fun completeOnboardingWithCurrency(currency: Currency) {
         viewModelScope.launch {
             appSettingsManager.setCurrency(currency.code, currency.symbol)
             repository.saveCurrency(currency)
             _isOnboarded.value = true
-            if (seedDemoData) {
-                repository.seedStarterExpensesIfEmpty()
-            }
         }
     }
 
@@ -103,11 +100,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun seedDemoTransactions() {
-        viewModelScope.launch {
-            repository.seedStarterExpensesIfEmpty()
-        }
-    }
+
 
     fun clearAllData() {
         viewModelScope.launch {

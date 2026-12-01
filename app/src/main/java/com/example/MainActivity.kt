@@ -18,12 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -55,7 +53,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.data.local.AppSettingsManager
 import com.example.ui.components.SmartParseExpenseDialog
 import com.example.ui.screens.AnalyticsScreen
-import com.example.ui.screens.BudgetsScreen
 import com.example.ui.screens.CurrencyOnboardingScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
@@ -219,7 +216,6 @@ class MainActivity : FragmentActivity() {
 
 sealed class Route(val route: String) {
     object Home : Route("home")
-    object Budgets : Route("budgets")
     object Analytics : Route("analytics")
     object Transactions : Route("transactions")
     object Settings : Route("settings")
@@ -254,8 +250,8 @@ fun SpendWiseApp() {
                 )
             } else {
                 CurrencyOnboardingScreen(
-                    onCurrencySelected = { currency, seedDemoData ->
-                        settingsViewModel.completeOnboardingWithCurrency(currency, seedDemoData)
+                    onCurrencySelected = { currency ->
+                        settingsViewModel.completeOnboardingWithCurrency(currency)
                     }
                 )
             }
@@ -286,25 +282,6 @@ fun SpendWiseApp() {
                             },
                             label = { Text("Home") },
                             modifier = Modifier.testTag("nav_item_home")
-                        )
-
-                        NavigationBarItem(
-                            selected = currentRoute == Route.Budgets.route,
-                            onClick = { 
-                                navController.navigate(Route.Budgets.route) { 
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true 
-                                } 
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == Route.Budgets.route) Icons.Filled.Savings else Icons.Outlined.Savings,
-                                    contentDescription = "Budgets"
-                                )
-                            },
-                            label = { Text("Budgets") },
-                            modifier = Modifier.testTag("nav_item_budgets")
                         )
 
                         NavigationBarItem(
@@ -397,13 +374,9 @@ fun SpendWiseApp() {
                                 }
                             },
                             formatCurrency = { homeViewModel.formatCurrency(it) },
-                            overallBudgetSummary = uiState.overallBudgetSummary,
-                            onNavigateToBudgets = {
-                                navController.navigate(Route.Budgets.route) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                            onMonthlyBudgetChange = { inc, pct ->
+                                homeViewModel.setMonthlyIncome(inc)
+                                homeViewModel.setDailyAlertPercentage(pct)
                             },
                             onNavigateToRecurring = {
                                 navController.navigate(Route.Settings.route) {
@@ -432,26 +405,6 @@ fun SpendWiseApp() {
                                 formatCurrency = { homeViewModel.formatCurrency(it) }
                             )
                         }
-                    }
-
-                    composable(Route.Budgets.route) {
-                        val budgetViewModel: com.example.ui.viewmodel.BudgetViewModel = hiltViewModel()
-                        val uiState by budgetViewModel.uiState.collectAsStateWithLifecycle()
-
-                        BudgetsScreen(
-                            uiState = uiState,
-                            onPreviousMonth = { budgetViewModel.prevMonth() },
-                            onNextMonth = { budgetViewModel.nextMonth() },
-                            onResetCurrentMonth = { budgetViewModel.resetToCurrentMonth() },
-                            onSelectMonth = { y, m -> budgetViewModel.setMonth(y, m) },
-                            onSetCategoryBudget = { catId, limit ->
-                                budgetViewModel.setCategoryBudget(catId, limit)
-                            },
-                            onRemoveCategoryBudget = { catId ->
-                                budgetViewModel.removeCategoryBudget(catId)
-                            },
-                            formatCurrency = { budgetViewModel.formatCurrency(it) }
-                        )
                     }
 
                     composable(Route.Analytics.route) {
@@ -499,13 +452,10 @@ fun SpendWiseApp() {
                             uiState = settingsUiState,
                             isDeviceSecure = isDeviceSecure,
                             onAppLockEnabledChange = { settingsViewModelNav.setAppLockEnabled(it) },
-                            onMonthlyIncomeChange = { settingsViewModelNav.setMonthlyIncome(it) },
-                            onDailyAlertPercentageChange = { settingsViewModelNav.setDailyAlertPercentage(it) },
                             onCurrencyChange = { settingsViewModelNav.updateCurrency(it) },
                             onAddCustomCategory = { name, icon, color ->
                                 settingsViewModelNav.addCustomCategory(name, icon, color)
                             },
-                            onSeedDemoData = { settingsViewModelNav.seedDemoTransactions() },
                             onDeleteCustomCategory = { settingsViewModelNav.deleteCustomCategory(it) },
                             onClearAllData = { settingsViewModelNav.clearAllData() },
                             onAddRecurring = { title, amt, cat, freq, payMethod, notes, isIncome ->
