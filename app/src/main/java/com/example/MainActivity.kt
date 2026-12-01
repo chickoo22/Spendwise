@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
@@ -54,6 +55,7 @@ import com.example.data.local.AppSettingsManager
 import com.example.ui.components.SmartParseExpenseDialog
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.CurrencyOnboardingScreen
+import com.example.ui.screens.GoalsScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TransactionsScreen
@@ -61,6 +63,7 @@ import com.example.ui.screens.WalkthroughScreen
 import com.example.ui.theme.SpendWiseTheme
 import androidx.fragment.app.FragmentActivity
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -125,9 +128,16 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleSharedIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
-                homeViewModel.onWhatsAppTextShared(sharedText)
+        when {
+            intent?.action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
+                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
+                    homeViewModel.onWhatsAppTextShared(sharedText)
+                }
+            }
+            intent?.action == com.example.util.BudgetNotificationManager.ACTION_QUICK_ADD -> {
+                intent.getStringExtra(com.example.util.BudgetNotificationManager.EXTRA_NOTIFICATION_TEXT)?.let { text ->
+                    homeViewModel.onWhatsAppTextShared(text)
+                }
             }
         }
     }
@@ -218,6 +228,7 @@ sealed class Route(val route: String) {
     object Home : Route("home")
     object Analytics : Route("analytics")
     object Transactions : Route("transactions")
+    object Goals : Route("goals")
     object Settings : Route("settings")
 }
 
@@ -246,7 +257,10 @@ fun SpendWiseApp() {
             var showCurrencyScreen by remember { mutableStateOf(false) }
             if (!showCurrencyScreen) {
                 WalkthroughScreen(
-                    onFinishWalkthrough = { showCurrencyScreen = true }
+                    onFinishWalkthrough = { reminderEnabled, reminderHour, reminderMinute ->
+                        settingsViewModel.saveReminderSettings(reminderEnabled, reminderHour, reminderMinute)
+                        showCurrencyScreen = true
+                    }
                 )
             } else {
                 CurrencyOnboardingScreen(
@@ -323,13 +337,32 @@ fun SpendWiseApp() {
                         )
 
                         NavigationBarItem(
-                            selected = currentRoute == Route.Settings.route,
-                            onClick = { 
-                                navController.navigate(Route.Settings.route) { 
+                            selected = currentRoute == Route.Goals.route,
+                            onClick = {
+                                navController.navigate(Route.Goals.route) {
                                     popUpTo(navController.graph.startDestinationId) { saveState = true }
                                     launchSingleTop = true
-                                    restoreState = true 
-                                } 
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Savings,
+                                    contentDescription = "Goals"
+                                )
+                            },
+                            label = { Text("Goals") },
+                            modifier = Modifier.testTag("nav_item_goals")
+                        )
+
+                        NavigationBarItem(
+                            selected = currentRoute == Route.Settings.route,
+                            onClick = {
+                                navController.navigate(Route.Settings.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
                             icon = {
                                 Icon(
@@ -377,6 +410,13 @@ fun SpendWiseApp() {
                             onMonthlyBudgetChange = { inc, pct ->
                                 homeViewModel.setMonthlyIncome(inc)
                                 homeViewModel.setDailyAlertPercentage(pct)
+                            },
+                            onNavigateToGoals = {
+                                navController.navigate(Route.Goals.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
                             onNavigateToRecurring = {
                                 navController.navigate(Route.Settings.route) {
@@ -441,6 +481,14 @@ fun SpendWiseApp() {
                             onNextMonth = { transactionsViewModel.nextMonth() },
                             onResetCurrentMonth = { transactionsViewModel.resetToCurrentMonth() },
                             onSelectMonth = { y, m -> transactionsViewModel.setMonth(y, m) }
+                        )
+                    }
+
+                    composable(Route.Goals.route) {
+                        val goalsViewModel: com.example.ui.viewmodel.GoalsViewModel = hiltViewModel()
+                        GoalsScreen(
+                            viewModel = goalsViewModel,
+                            formatCurrency = { goalsViewModel.getCurrencySymbol() + String.format(Locale.getDefault(), "%.2f", it) }
                         )
                     }
 

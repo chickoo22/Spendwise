@@ -30,6 +30,22 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".service.PaymentNotificationService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.SERVICE_LABEL"
+                android:resource="@string/app_name" />
+        </service>
+
+        <receiver
+            android:name=".receiver.QuickAddDismissReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -2,10 +2,14 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import com.example.data.model.AvailableCurrencies
 import com.example.data.model.Category
 import com.example.data.model.Currency
 import com.example.data.repository.ExpenseRepository
+import com.example.worker.DailyReminderWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -15,6 +19,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.RecurringExpenseEntity
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
 
 data class SettingsUiState(
     val isLoading: Boolean = true,
@@ -101,6 +107,40 @@ class SettingsViewModel @Inject constructor(
     }
 
 
+
+    fun saveReminderSettings(enabled: Boolean, hour: Int, minute: Int) {
+        viewModelScope.launch {
+            appSettingsManager.setReminderEnabled(enabled)
+            if (enabled) {
+                appSettingsManager.setReminderTime(hour, minute)
+                scheduleDailyReminder(hour, minute)
+            } else {
+                WorkManager.getInstance(getApplication()).cancelUniqueWork("daily_reminder")
+            }
+        }
+    }
+
+    private fun scheduleDailyReminder(hour: Int, minute: Int) {
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        if (!target.after(now)) target.add(Calendar.DAY_OF_MONTH, 1)
+        val delay = target.timeInMillis - now.timeInMillis
+
+        val request = PeriodicWorkRequestBuilder<DailyReminderWorker>(1, TimeUnit.DAYS)
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+
+        WorkManager.getInstance(getApplication()).enqueueUniquePeriodicWork(
+            "daily_reminder",
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
 
     fun clearAllData() {
         viewModelScope.launch {

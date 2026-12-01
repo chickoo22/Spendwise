@@ -22,6 +22,9 @@ class AppSettingsManager @Inject constructor(
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
         val MONTHLY_INCOME = doublePreferencesKey("monthly_income")
         val DAILY_ALERT_PERCENTAGE = intPreferencesKey("daily_alert_percentage")
+        val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
+        val REMINDER_HOUR = intPreferencesKey("reminder_hour")
+        val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
     }
 
     val appLockEnabledFlow: Flow<Boolean> = dataStore.data.map { it[APP_LOCK_ENABLED] ?: false }
@@ -29,6 +32,9 @@ class AppSettingsManager @Inject constructor(
     val currencySymbolFlow: Flow<String> = dataStore.data.map { it[CURRENCY_SYMBOL] ?: "$" }
     val monthlyIncomeFlow: Flow<Double> = dataStore.data.map { it[MONTHLY_INCOME] ?: 0.0 }
     val dailyAlertPercentageFlow: Flow<Int> = dataStore.data.map { it[DAILY_ALERT_PERCENTAGE] ?: 80 }
+    val reminderEnabledFlow: Flow<Boolean> = dataStore.data.map { it[REMINDER_ENABLED] ?: false }
+    val reminderHourFlow: Flow<Int> = dataStore.data.map { it[REMINDER_HOUR] ?: 21 }
+    val reminderMinuteFlow: Flow<Int> = dataStore.data.map { it[REMINDER_MINUTE] ?: 0 }
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
         dataStore.edit { it[APP_LOCK_ENABLED] = enabled }
@@ -47,6 +53,17 @@ class AppSettingsManager @Inject constructor(
 
     suspend fun setDailyAlertPercentage(percentage: Int) {
         dataStore.edit { it[DAILY_ALERT_PERCENTAGE] = percentage }
+    }
+
+    suspend fun setReminderEnabled(enabled: Boolean) {
+        dataStore.edit { it[REMINDER_ENABLED] = enabled }
+    }
+
+    suspend fun setReminderTime(hour: Int, minute: Int) {
+        dataStore.edit { prefs ->
+            prefs[REMINDER_HOUR] = hour
+            prefs[REMINDER_MINUTE] = minute
+        }
     }
 
     suspend fun clearAll() {

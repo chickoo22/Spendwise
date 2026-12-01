@@ -7,6 +7,7 @@ import com.example.data.local.CategoryBudgetDao
 import com.example.data.local.CategoryDao
 import com.example.data.local.ExpenseDao
 import com.example.data.local.RecurringExpenseDao
+import com.example.data.local.SavingGoalDao
 import com.example.data.local.UserSettingDao
 import com.example.data.repository.ExpenseRepository
 import dagger.Module
@@ -33,7 +34,7 @@ object AppModule {
             AppDatabase::class.java,
             "spendwise_database"
         )
-            .addMigrations(AppDatabase.MIGRATION_4_5)
+            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
             .build()
     }
 
@@ -65,6 +66,9 @@ object AppModule {
 
     @Provides
     fun provideRecurringExpenseDao(database: AppDatabase): RecurringExpenseDao = database.recurringExpenseDao()
+
+    @Provides
+    fun provideSavingGoalDao(database: AppDatabase): SavingGoalDao = database.savingGoalDao()
 
     @Provides
     @Singleton

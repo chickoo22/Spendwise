@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TrendingUp
@@ -53,6 +54,7 @@ data class Category(
                 "subscriptions" -> Icons.Default.Smartphone
                 "wellness" -> Icons.Default.Spa
                 "finance" -> Icons.Default.AccountBalance
+                "savings" -> Icons.Default.Savings
                 else -> Icons.Default.MoreHoriz
             }
         }

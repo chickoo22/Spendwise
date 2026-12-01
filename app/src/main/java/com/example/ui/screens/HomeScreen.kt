@@ -100,6 +100,7 @@ fun HomeScreen(
     onChangeCurrencyRequested: () -> Unit,
     formatCurrency: (Double) -> String,
     onMonthlyBudgetChange: (income: Double, alertPct: Int) -> Unit = { _, _ -> },
+    onNavigateToGoals: () -> Unit = {},
     onNavigateToRecurring: () -> Unit = {},
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> },
     onReinsertExpense: (ExpenseEntity) -> Unit = {},
@@ -389,6 +390,16 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
+            uiState.topGoal?.let { goal ->
+                item {
+                    GoalTeaserCard(
+                        goal = goal,
+                        formatCurrency = formatCurrency,
+                        onNavigateToGoals = onNavigateToGoals
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
 
             if (upcomingRecurring != null) {
                 item {
