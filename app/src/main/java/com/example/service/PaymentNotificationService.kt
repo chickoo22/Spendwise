@@ -23,9 +23,17 @@ class PaymentNotificationService : NotificationListenerService() {
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
     private val recentlyProcessed = mutableSetOf<String>()
 
-    private val incomeKeywords = listOf(
-        "credited", "received", "refund", "cashback", "added to your",
-        "money received", "credit", "reversal"
+    private val incomePatterns = listOf(
+        Regex("""(?i)\bcredited to your\b"""),
+        Regex("""(?i)\bhas been credited\b"""),
+        Regex("""(?i)\bsuccessfully credited\b"""),
+        Regex("""(?i)\bamount credited\b"""),
+        Regex("""(?i)\bmoney received\b"""),
+        Regex("""(?i)\breceived from\b"""),
+        Regex("""(?i)\brefund\b"""),
+        Regex("""(?i)\bcashback\b"""),
+        Regex("""(?i)\badded to your\b"""),
+        Regex("""(?i)\breversal\b"""),
     )
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -41,8 +49,7 @@ class PaymentNotificationService : NotificationListenerService() {
 
         if (fullText.isBlank()) return
 
-        val lower = fullText.lowercase()
-        if (incomeKeywords.any { lower.contains(it) }) return
+        if (incomePatterns.any { it.containsMatchIn(fullText) }) return
 
         val key = "${sbn.packageName}:${fullText.hashCode()}"
         if (key in recentlyProcessed) return
