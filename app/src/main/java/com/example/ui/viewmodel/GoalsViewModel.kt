@@ -6,11 +6,10 @@ import com.example.data.local.SavingGoalEntity
 import com.example.data.local.UserSettingDao
 import com.example.data.repository.SavingGoalRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @HiltViewModel
@@ -21,6 +20,11 @@ class GoalsViewModel @Inject constructor(
 
     val goals = repository.getActiveGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val currencySymbol: kotlinx.coroutines.flow.StateFlow<String> =
+        userSettingDao.getSetting("currency_symbol")
+            .map { it ?: "₹" }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "₹")
 
     fun addGoal(name: String, target: Double, deadline: Long?, colorHex: Long, iconKey: String) {
         viewModelScope.launch {
@@ -48,7 +52,5 @@ class GoalsViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteGoal(goal) }
     }
 
-    fun getCurrencySymbol(): String = runBlocking(Dispatchers.IO) {
-        userSettingDao.getSettingDirect("currency_symbol") ?: "₹"
-    }
+    fun getCurrencySymbol(): String = currencySymbol.value
 }

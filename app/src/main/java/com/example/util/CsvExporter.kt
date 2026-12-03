@@ -13,7 +13,7 @@ import java.util.Locale
 
 object CsvExporter {
 
-    private const val CSV_HEADER = "ID,Date,Time,Title,Amount,Currency,Category,Payment Method,Notes"
+    private const val CSV_HEADER = "ID,Date,Time,Title,Amount,Currency,Type,Category,Payment Method,Notes"
 
     fun generateCsvContent(expenses: List<ExpenseEntity>, currencyCode: String): String {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -33,6 +33,7 @@ object CsvExporter {
             sb.append(escapeCsv(item.title)).append(",")
             sb.append(amountStr).append(",")
             sb.append(escapeCsv(currencyCode)).append(",")
+            sb.append(if (item.isIncome) "Income" else "Expense").append(",")
             sb.append(escapeCsv(item.categoryName)).append(",")
             sb.append(escapeCsv(item.paymentMethod)).append(",")
             sb.append(escapeCsv(item.notes))

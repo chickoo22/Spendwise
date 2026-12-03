@@ -328,6 +328,8 @@ abstract class ExpenseViewModel(
             }
         }
 
+        cal.set(Calendar.YEAR, year)
+        cal.set(Calendar.MONTH, month)
         val dayOfWeekFormat = SimpleDateFormat("EE", Locale.getDefault())
         val dailySpendings = (1..daysInMonth).map { day ->
             cal.set(Calendar.DAY_OF_MONTH, day)
