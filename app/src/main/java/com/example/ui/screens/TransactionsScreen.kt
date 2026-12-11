@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,7 +74,7 @@ import java.util.Locale
 @Composable
 fun TransactionsScreen(
     uiState: TransactionsUiState,
-    onAddExpense: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit,
+    onAddExpense: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean, reimbursableAmount: Double) -> Unit,
     onUpdateExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
     formatCurrency: (Double) -> String,
@@ -166,6 +167,7 @@ fun TransactionsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
@@ -492,8 +494,8 @@ fun TransactionsScreen(
             currency = currentCurrency,
             availableCategories = availableCategories,
             onDismiss = { showAddDialog = false },
-            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome ->
-                onAddExpense(title, amount, category, timestamp, paymentMethod, notes, isIncome)
+            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome, reimbursableAmount ->
+                onAddExpense(title, amount, category, timestamp, paymentMethod, notes, isIncome, reimbursableAmount)
             },
             onAddCustomCategory = onAddCustomCategory
         )
@@ -505,7 +507,7 @@ fun TransactionsScreen(
             currency = currentCurrency,
             availableCategories = availableCategories,
             onDismiss = { expenseToEdit = null },
-            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome ->
+            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome, reimbursableAmount ->
                 val updated = expenseToEdit!!.copy(
                     title = title.ifBlank { category.name },
                     amount = amount,
@@ -516,7 +518,8 @@ fun TransactionsScreen(
                     timestamp = timestamp,
                     paymentMethod = paymentMethod,
                     notes = notes,
-                    isIncome = isIncome
+                    isIncome = isIncome,
+                    reimbursableAmount = reimbursableAmount
                 )
                 onUpdateExpense(updated)
                 expenseToEdit = null

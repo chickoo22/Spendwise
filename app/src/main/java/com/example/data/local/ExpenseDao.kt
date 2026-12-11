@@ -25,6 +25,9 @@ interface ExpenseDao {
     @Query("SELECT EXISTS(SELECT 1 FROM expenses LIMIT 1)")
     suspend fun hasExpenses(): Boolean
 
+    @Query("SELECT MAX(timestamp) FROM expenses")
+    suspend fun getLatestExpenseTimestamp(): Long?
+
     @Query("SELECT * FROM expenses WHERE categoryId = :categoryId ORDER BY timestamp DESC")
     fun getExpensesByCategory(categoryId: String): Flow<List<ExpenseEntity>>
 

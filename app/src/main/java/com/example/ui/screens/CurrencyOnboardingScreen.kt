@@ -53,7 +53,7 @@ fun CurrencyOnboardingScreen(
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Text(
-                            text = "Start Using SpendWise • ${selectedCurrency.code} (${selectedCurrency.symbol})",
+                            text = "Start Using DhanaSetu • ${selectedCurrency.code} (${selectedCurrency.symbol})",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

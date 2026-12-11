@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,10 @@ import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -94,7 +99,7 @@ fun HomeScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onResetCurrentMonth: () -> Unit,
-    onAddExpense: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit,
+    onAddExpense: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean, reimbursableAmount: Double) -> Unit,
     onUpdateExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
     onChangeCurrencyRequested: () -> Unit,
@@ -120,6 +125,7 @@ fun HomeScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var expenseToEdit by remember { mutableStateOf<ExpenseEntity?>(null) }
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var heroExpanded by remember { mutableStateOf(true) }
     var budgetInput by remember(monthlyIncome) { mutableStateOf(if (monthlyIncome > 0) String.format(Locale.US, "%.2f", monthlyIncome) else "") }
     var alertPctInput by remember(dailyAlertPercentage) { mutableStateOf(dailyAlertPercentage.toString()) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -152,7 +158,14 @@ fun HomeScreen(
         }
     }
 
+    val groupedDailyTotals = remember(groupedExpenses) {
+        groupedExpenses.mapValues { (_, dayExpenses) ->
+            dayExpenses.filter { !it.isIncome }.sumOf { it.amount }
+        }
+    }
+
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (!uiState.isLoading) {
@@ -180,19 +193,32 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.primary
-                )
+                com.example.ui.components.MonochromeSkeletonLoader()
             }
         } else {
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    MonthSelectorHeader(
+                        currentYear = selectedYear,
+                        currentMonth = selectedMonth,
+                        monthTitle = analytics.monthTitle,
+                        onPrevious = onPreviousMonth,
+                        onNext = onNextMonth,
+                        onResetCurrentMonth = onResetCurrentMonth,
+                        onSelectMonth = onSelectMonth
+                    )
+                }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
                     .testTag("home_screen_content"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp)
             ) {
             item {
                 Row(
@@ -202,7 +228,7 @@ fun HomeScreen(
                 ) {
                     Column {
                         Text(
-                            text = "SpendWise",
+                            text = "DhanaSetu",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary
@@ -248,24 +274,103 @@ fun HomeScreen(
             }
 
             item {
-                MonthSelectorHeader(
-                    currentYear = selectedYear,
-                    currentMonth = selectedMonth,
-                    monthTitle = analytics.monthTitle,
-                    onPrevious = onPreviousMonth,
-                    onNext = onNextMonth,
-                    onResetCurrentMonth = onResetCurrentMonth,
-                    onSelectMonth = onSelectMonth
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                MonthlyHeroSummaryCard(
-                    analytics = analytics,
-                    formatCurrency = formatCurrency
-                )
+                if (heroExpanded) {
+                    MonthlyHeroSummaryCard(
+                        analytics = analytics,
+                        formatCurrency = formatCurrency,
+                        onCollapse = { heroExpanded = false }
+                    )
+                } else {
+                    androidx.compose.material3.Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF555555)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF333333), Color(0xFF111111))
+                                    )
+                                )
+                                .padding(horizontal = 18.dp, vertical = 14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "TOTAL SPENT",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFAAAAAA),
+                                        letterSpacing = 1.sp
+                                    )
+                                    Text(
+                                        text = formatCurrency(analytics.totalSpent),
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (analytics.percentChangeFromPrev != null) {
+                                        val pct = analytics.percentChangeFromPrev
+                                        val isIncrease = pct > 0
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isIncrease) Color(0xFF555555) else Color(0xFF333333),
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                1.dp,
+                                                if (isIncrease) Color(0xFF777777) else Color(0xFF444444)
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isIncrease) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
+                                                    contentDescription = null,
+                                                    tint = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = String.format("%s%.1f%%", if (isIncrease) "+" else "", pct),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { heroExpanded = true },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "Expand overview",
+                                            tint = Color(0xFFAAAAAA),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -620,13 +725,29 @@ fun HomeScreen(
             } else {
                 groupedExpenses.forEach { (dateLabel, dayExpenses) ->
                     item(key = "header_$dateLabel") {
-                        Text(
-                            text = dateLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                        )
+                        val dayTotal = groupedDailyTotals[dateLabel] ?: 0.0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = dateLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (dayTotal > 0) {
+                                Text(
+                                    text = formatCurrency(dayTotal),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
+                        }
                     }
                     items(dayExpenses, key = { it.id }) { item ->
                         ExpenseItemCard(
@@ -652,6 +773,7 @@ fun HomeScreen(
                 }
             }
             }
+            } // end Column
         }
     }
 
@@ -709,8 +831,8 @@ fun HomeScreen(
             currency = currentCurrency,
             availableCategories = availableCategories,
             onDismiss = { showAddDialog = false },
-            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome ->
-                onAddExpense(title, amount, category, timestamp, paymentMethod, notes, isIncome)
+            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome, reimbursableAmount ->
+                onAddExpense(title, amount, category, timestamp, paymentMethod, notes, isIncome, reimbursableAmount)
                 showAddDialog = false
                 scope.launch {
                     snackbarHostState.showSnackbar(
@@ -729,7 +851,7 @@ fun HomeScreen(
             currency = currentCurrency,
             availableCategories = availableCategories,
             onDismiss = { expenseToEdit = null },
-            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome ->
+            onSave = { title, amount, category, timestamp, paymentMethod, notes, isIncome, reimbursableAmount ->
                 val updated = expenseToEdit!!.copy(
                     title = title.ifBlank { category.name },
                     amount = amount,
@@ -740,7 +862,8 @@ fun HomeScreen(
                     timestamp = timestamp,
                     paymentMethod = paymentMethod,
                     notes = notes,
-                    isIncome = isIncome
+                    isIncome = isIncome,
+                    reimbursableAmount = reimbursableAmount
                 )
                 onUpdateExpense(updated)
                 expenseToEdit = null

@@ -11,7 +11,8 @@ data class ParsedExpense(
     val categoryIcon: String,
     val categoryColor: Long,
     val paymentMethod: String = "UPI",
-    val notes: String = ""
+    val notes: String = "",
+    val isIncome: Boolean = false
 )
 
 object SmartExpenseParser {
@@ -31,25 +32,50 @@ object SmartExpenseParser {
         """(?i)\s+(?:via|using|on|ref(?:erence)?|txn(?:\s*id)?|transaction|upi(?:\s*id)?|from|avl\.?\s*bal).*"""
     )
 
+    private val incomePatterns = listOf(
+        Regex("""(?i)\bcredited to your\b"""),
+        Regex("""(?i)\bhas been credited\b"""),
+        Regex("""(?i)\bsuccessfully credited\b"""),
+        Regex("""(?i)\bamount credited\b"""),
+        Regex("""(?i)\bmoney received\b"""),
+        Regex("""(?i)\breceived from\b"""),
+        Regex("""(?i)\brefund\b"""),
+        Regex("""(?i)\bcashback\b"""),
+        Regex("""(?i)\badded to your\b"""),
+        Regex("""(?i)\breversal\b"""),
+    )
+
     private val categoryKeywords = mapOf(
-        "food" to listOf("food", "dinner", "lunch", "coffee", "restaurant", "cafe", "starbucks", "meal", "swiggy", "zomato"),
-        "groceries" to listOf("grocery", "supermarket", "vegetable", "fruit", "milk", "store", "market", "mart"),
-        "transport" to listOf("uber", "ola", "taxi", "metro", "train", "bus", "fuel", "gas", "transit", "cab"),
-        "shopping" to listOf("shop", "nike", "clothes", "amazon", "mall", "purchase", "bought", "flipkart"),
-        "housing" to listOf("rent", "apartment", "housing"),
-        "utilities" to listOf("electric", "water", "bill", "wifi", "internet", "utility", "electricity", "recharge"),
-        "entertainment" to listOf("movie", "cinema", "game", "concert", "show", "ticket"),
-        "health" to listOf("pharmacy", "doctor", "medical", "hospital", "vitamin", "medicine"),
-        "education" to listOf("course", "book", "tuition", "class", "school"),
-        "subscriptions" to listOf("netflix", "spotify", "subscription", "prime", "membership")
+        "food" to listOf("food", "dinner", "lunch", "coffee", "restaurant", "cafe", "starbucks", "meal", "swiggy", "zomato", "eatclub", "dominos", "mcdonalds", "kfc", "burger king", "pizza hut", "bakery", "tiffin", "briyani"),
+        "groceries" to listOf("grocery", "supermarket", "vegetable", "fruit", "milk", "store", "market", "mart", "blinkit", "instamart", "zepto", "bigbasket", "dunzo", "dmart", "reliance smart", "provision"),
+        "transport" to listOf("uber", "ola", "rapido", "taxi", "metro", "train", "bus", "fuel", "petrol", "diesel", "gas", "transit", "cab", "auto", "irctc", "toll", "fastag"),
+        "shopping" to listOf("shop", "nike", "clothes", "amazon", "mall", "purchase", "bought", "flipkart", "myntra", "ajio", "nykaa", "zudio", "meesho", "decathlon", "zara", "h&m"),
+        "housing" to listOf("rent", "apartment", "housing", "society maintenance"),
+        "utilities" to listOf("electric", "water", "bill", "wifi", "internet", "utility", "electricity", "recharge", "jio", "airtel", "vi", "vodafone", "broadband", "dth", "bescom", "tneb"),
+        "entertainment" to listOf("movie", "cinema", "game", "concert", "show", "ticket", "bookmyshow", "pvr", "inox", "gaming"),
+        "health" to listOf("pharmacy", "doctor", "medical", "hospital", "vitamin", "medicine", "apollo", "1mg", "netmeds", "pharmeasy", "clinic"),
+        "education" to listOf("course", "book", "tuition", "class", "school", "college", "udemy", "coursera"),
+        "travel" to listOf("hotel", "flight", "booking", "travel", "vacation", "makemytrip", "goibibo", "yatra", "cleartrip", "agoda", "airbnb"),
+        "subscriptions" to listOf("netflix", "spotify", "subscription", "prime", "membership", "youtube", "hotstar")
     )
 
     fun parse(text: String, availableCategories: List<Category>): ParsedExpense {
         val normalized = text.replace('\u00A0', ' ').trim()
         val lower = normalized.lowercase(Locale.ROOT)
         val amount = extractAmount(normalized)
-        val category = findCategory(lower, availableCategories)
-        val title = extractMerchant(normalized).ifBlank { category.name }
+        
+        val isIncome = incomePatterns.any { it.containsMatchIn(lower) }
+        val category = if (isIncome) {
+            availableCategories.find { Category.incomeCategories.any { inc -> inc.id == it.id } }
+                ?: Category.incomeCategories.first()
+        } else {
+            findCategory(lower, availableCategories)
+        }
+        val title = if (isIncome) {
+            "Money Credited"
+        } else {
+            extractMerchant(normalized).ifBlank { category.name }
+        }
 
         return ParsedExpense(
             title = title,
@@ -59,7 +85,8 @@ object SmartExpenseParser {
             categoryIcon = category.iconKey,
             categoryColor = category.colorHex,
             paymentMethod = detectPaymentMethod(lower),
-            notes = text
+            notes = text,
+            isIncome = isIncome
         )
     }
 

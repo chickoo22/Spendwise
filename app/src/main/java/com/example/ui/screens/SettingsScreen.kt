@@ -28,7 +28,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
@@ -75,7 +77,7 @@ import com.example.data.local.RecurringExpenseEntity
 import com.example.data.model.AvailableCurrencies
 import com.example.data.model.Category
 import com.example.data.model.Currency
-import com.example.ui.components.ExportCsvDialog
+import com.example.ui.components.ExportPdfDialog
 import com.example.ui.components.RecurringExpensesDialog
 import com.example.ui.viewmodel.SettingsUiState
 
@@ -92,6 +94,7 @@ fun SettingsScreen(
     onUpdateRecurring: (RecurringExpenseEntity) -> Unit = {},
     onDeleteRecurring: (RecurringExpenseEntity) -> Unit = {},
     onAppLockEnabledChange: (Boolean) -> Unit = {},
+    onNavigateToGoals: () -> Unit = {},
     formatCurrency: (Double) -> String = { "$$it" }
 ) {
     if (uiState.isLoading) {
@@ -114,7 +117,8 @@ fun SettingsScreen(
     var showCurrencyLockedDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
-    var showExportCsvDialog by remember { mutableStateOf(false) }
+    var showExportPdfDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
     var showRecurringDialog by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
 
@@ -279,7 +283,7 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "SpendWise does not require a bank login or show ads. Transactions are kept on this device and leave it only when you choose to export or share them.",
+                                text = "DhanaSetu does not require a bank login or show ads. Transactions are kept on this device and leave it only when you choose to export or share them.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -335,7 +339,7 @@ fun SettingsScreen(
                             )
                             Text(
                                 text = if (isDeviceSecure) {
-                                    "Use your fingerprint, face, or screen lock when reopening SpendWise."
+                                    "Use your fingerprint, face, or screen lock when reopening DhanaSetu."
                                 } else {
                                     "Set a screen lock on this phone before enabling app lock."
                                 },
@@ -409,9 +413,9 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = if (isListenerEnabled)
-                                        "Active — SpendWise will prompt you when a payment is detected"
+                                        "Active — DhanaSetu will prompt you when a payment is detected"
                                     else
-                                        "SpendWise can prompt you to log expenses from payment notifications",
+                                        "DhanaSetu can prompt you to log expenses from payment notifications",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -556,9 +560,9 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { showExportCsvDialog = true }
+                                .clickable { showExportPdfDialog = true }
                                 .padding(12.dp)
-                                .testTag("settings_export_csv_row"),
+                                .testTag("settings_export_pdf_row"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
@@ -570,20 +574,20 @@ fun SettingsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.TableChart,
+                                    imageVector = Icons.Default.Description,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Export Expenses to CSV",
+                                    text = "Export Financial Report (PDF)",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Spreadsheet backup for Excel, Google Sheets, or Numbers",
+                                    text = "Professional statement PDF report of your transactions",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -730,7 +734,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Support SpendWise with a 5-star rating",
+                                text = "Support DhanaSetu with a 5-star rating",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -762,7 +766,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "About SpendWise",
+                                text = "About DhanaSetu",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -770,7 +774,7 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "SpendWise stores all your transactions securely on your device using a local Room Database. Track day-to-day spending, inspect monthly trends with interactive charts, and edit or delete entries anytime.",
+                            text = "DhanaSetu stores all your transactions securely on your device using a local Room Database. Track day-to-day spending, inspect monthly trends with interactive charts, and edit or delete entries anytime.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 18.sp
@@ -979,7 +983,7 @@ fun SettingsScreen(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Reset All SpendWise Data?") },
+            title = { Text("Reset All DhanaSetu Data?") },
             text = { Text("This permanently deletes transactions, budgets, recurring rules, custom categories, and preferences from this device. This action cannot be undone.") },
             confirmButton = {
                 TextButton(
@@ -999,15 +1003,30 @@ fun SettingsScreen(
         )
     }
 
-    if (showExportCsvDialog) {
-        ExportCsvDialog(
+    if (showExportPdfDialog) {
+        ExportPdfDialog(
             allExpenses = allExpenses,
             currentCurrency = currentCurrency,
             selectedYear = selectedYear,
             selectedMonth = selectedMonth,
             monthTitle = monthTitle,
-            onDismiss = { showExportCsvDialog = false },
+            onDismiss = { showExportPdfDialog = false },
             formatCurrency = formatCurrency
+        )
+    }
+
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = { Text("Privacy Policy & Security") },
+            text = { 
+                Text("DhanaSetu is built with an offline-first, privacy-focused architecture.\n\n• Notification Access: Used strictly on-device to parse payment alerts and suggest quick-adds. No notification contents ever leave your device or get sent to any server.\n• Data Storage: All transactions, budgets, and settings are stored locally in an encrypted Room database on your device.\n• Cloud & AI: We do not use third-party cloud analytics or remote LLMs. Everything runs locally.") 
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrivacyDialog = false }) {
+                    Text("Close", fontWeight = FontWeight.Bold)
+                }
+            }
         )
     }
 

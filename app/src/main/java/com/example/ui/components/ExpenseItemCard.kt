@@ -102,14 +102,31 @@ fun ExpenseItemCard(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = expense.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = expense.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    
+                    if (expense.reimbursableAmount > 0) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = "Split",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(3.dp))
 
@@ -170,8 +187,16 @@ fun ExpenseItemCard(
                     text = if (expense.isIncome) "+ " + formatCurrency(expense.amount) else "- " + formatCurrency(expense.amount),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (expense.isIncome) Color(0xFF10B981) else Color(0xFFE53935)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                
+                if (expense.reimbursableAmount > 0) {
+                    Text(
+                        text = "(-${formatCurrency(expense.reimbursableAmount)})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
 
                 Box {
                     IconButton(

@@ -21,10 +21,12 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +46,8 @@ import com.example.data.model.MonthlyAnalytics
 fun MonthlyHeroSummaryCard(
     analytics: MonthlyAnalytics,
     formatCurrency: (Double) -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCollapse: (() -> Unit)? = null
 ) {
     val cardBackgroundBrush = Brush.linearGradient(
         colors = listOf(
@@ -110,34 +113,52 @@ fun MonthlyHeroSummaryCard(
                         }
                     }
 
-                    if (analytics.percentChangeFromPrev != null) {
-                        val pct = analytics.percentChangeFromPrev
-                        val isIncrease = pct > 0
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isIncrease) Color(0xFF555555) else Color(0xFF333333),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isIncrease) Color(0xFF777777) else Color(0xFF444444)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (analytics.percentChangeFromPrev != null) {
+                            val pct = analytics.percentChangeFromPrev
+                            val isIncrease = pct > 0
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isIncrease) Color(0xFF555555) else Color(0xFF333333),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isIncrease) Color(0xFF777777) else Color(0xFF444444)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isIncrease) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
+                                        contentDescription = null,
+                                        tint = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = String.format("%s%.1f%% vs prev", if (isIncrease) "+" else "", pct),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                        if (onCollapse != null) {
+                            IconButton(
+                                onClick = onCollapse,
+                                modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (isIncrease) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
-                                    contentDescription = null,
-                                    tint = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = String.format("%s%.1f%% vs prev", if (isIncrease) "+" else "", pct),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isIncrease) Color(0xFFDDDDDD) else Color(0xFFBBBBBB),
-                                    fontSize = 11.sp
+                                    imageVector = Icons.Default.KeyboardArrowUp,
+                                    contentDescription = "Collapse overview",
+                                    tint = Color(0xFFAAAAAA),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }

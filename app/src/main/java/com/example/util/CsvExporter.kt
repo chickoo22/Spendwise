@@ -100,7 +100,7 @@ object CsvExporter {
             type = "text/csv"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, "Here is my expense backup from SpendWise.")
+            putExtra(Intent.EXTRA_TEXT, "Here is my expense backup from DhanaSetu.")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val chooser = Intent.createChooser(shareIntent, "Share Expense Backup CSV")

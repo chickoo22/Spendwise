@@ -46,6 +46,10 @@
             android:name=".receiver.QuickAddDismissReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".receiver.QuickAddActionReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

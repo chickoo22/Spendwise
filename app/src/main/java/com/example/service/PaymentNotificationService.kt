@@ -23,6 +23,7 @@ class PaymentNotificationService : NotificationListenerService() {
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
     private val recentlyProcessed = mutableSetOf<String>()
 
+    // Strict income patterns (only actual bank/UPI credit confirmations)
     private val incomePatterns = listOf(
         Regex("""(?i)\bcredited to your\b"""),
         Regex("""(?i)\bhas been credited\b"""),
@@ -30,10 +31,41 @@ class PaymentNotificationService : NotificationListenerService() {
         Regex("""(?i)\bamount credited\b"""),
         Regex("""(?i)\bmoney received\b"""),
         Regex("""(?i)\breceived from\b"""),
-        Regex("""(?i)\brefund\b"""),
-        Regex("""(?i)\bcashback\b"""),
         Regex("""(?i)\badded to your\b"""),
         Regex("""(?i)\breversal\b"""),
+    )
+
+    private val expenseActionPatterns = listOf(
+        Regex("""(?i)\bdebited\b"""),
+        Regex("""(?i)\bpaid\b"""),
+        Regex("""(?i)\bspent\b"""),
+        Regex("""(?i)\bsent to\b"""),
+        Regex("""(?i)\btransferred\b"""),
+        Regex("""(?i)\bdeducted\b"""),
+        Regex("""(?i)\bcharged\b"""),
+        Regex("""(?i)\bwithdrawn\b""")
+    )
+
+    // Strict promotional / marketing blocker
+    private val promotionalPatterns = listOf(
+        Regex("""(?i)\bsale\b"""),
+        Regex("""(?i)\boff\b"""),
+        Regex("""(?i)\bdiscount\b"""),
+        Regex("""(?i)\bdeal\b"""),
+        Regex("""(?i)\bsave\b"""),
+        Regex("""(?i)\bshop\b"""),
+        Regex("""(?i)\bstore\b"""),
+        Regex("""(?i)\bflat\b"""),
+        Regex("""(?i)\bgrab\b"""),
+        Regex("""(?i)\bcode\b"""),
+        Regex("""(?i)\breward\b"""),
+        Regex("""(?i)\bcashback\b"""),
+        Regex("""(?i)\bscratch\b"""),
+        Regex("""(?i)\bunlocked\b"""),
+        Regex("""(?i)\bwin\b"""),
+        Regex("""(?i)\bvoucher\b"""),
+        Regex("""(?i)\bearn\b"""),
+        Regex("""(?i)\bclaim\b""")
     )
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -49,14 +81,20 @@ class PaymentNotificationService : NotificationListenerService() {
 
         if (fullText.isBlank()) return
 
-        if (incomePatterns.any { it.containsMatchIn(fullText) }) return
+        // Reject promotional notifications, cashbacks, and rewards immediately
+        if (promotionalPatterns.any { it.containsMatchIn(fullText) }) return
+
+        val isExpense = expenseActionPatterns.any { it.containsMatchIn(fullText) }
+        val isIncome = incomePatterns.any { it.containsMatchIn(fullText) }
+
+        if (!isExpense && !isIncome) return
 
         val key = "${sbn.packageName}:${fullText.hashCode()}"
         if (key in recentlyProcessed) return
         recentlyProcessed.add(key)
         if (recentlyProcessed.size > 50) recentlyProcessed.clear()
 
-        val parsed = SmartExpenseParser.parse(fullText, Category.defaultCategories)
+        val parsed = SmartExpenseParser.parse(fullText, Category.defaultCategories + Category.incomeCategories)
         if (parsed.amount <= 0) return
 
         serviceScope.launch {
@@ -66,7 +104,8 @@ class PaymentNotificationService : NotificationListenerService() {
                 notificationText = fullText,
                 parsedTitle = parsed.title,
                 parsedAmount = parsed.amount,
-                currencySymbol = currencySymbol
+                currencySymbol = currencySymbol,
+                isIncome = parsed.isIncome || isIncome
             )
         }
     }

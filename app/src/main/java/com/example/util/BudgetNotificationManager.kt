@@ -19,10 +19,12 @@ object BudgetNotificationManager {
     private const val CHANNEL_ID_SUMMARY = "nightly_summary_channel"
     private const val CHANNEL_ID_QUICK_ADD = "quick_add_channel"
     private const val CHANNEL_ID_REMINDER = "daily_reminder_channel"
+    private const val CHANNEL_ID_AUTO_LOG = "auto_log_channel"
     private const val NOTIFICATION_ID_ALERT = 1001
     private const val NOTIFICATION_ID_SUMMARY = 1002
     private const val NOTIFICATION_ID_QUICK_ADD = 1003
     private const val NOTIFICATION_ID_REMINDER = 1004
+    private const val NOTIFICATION_ID_AUTO_LOG = 1005
     const val ACTION_QUICK_ADD = "com.example.ACTION_QUICK_ADD"
     const val EXTRA_NOTIFICATION_TEXT = "notification_text"
 
@@ -62,10 +64,19 @@ object BudgetNotificationManager {
                 description = "Daily nudge to log your expenses"
             }
 
+            val autoLogChannel = NotificationChannel(
+                CHANNEL_ID_AUTO_LOG,
+                "Auto-logged Subscriptions",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Confirmation when recurring expenses are automatically logged"
+            }
+
             notificationManager.createNotificationChannel(alertChannel)
             notificationManager.createNotificationChannel(summaryChannel)
             notificationManager.createNotificationChannel(quickAddChannel)
             notificationManager.createNotificationChannel(reminderChannel)
+            notificationManager.createNotificationChannel(autoLogChannel)
         }
     }
 
@@ -170,20 +181,33 @@ object BudgetNotificationManager {
         notificationText: String,
         parsedTitle: String,
         parsedAmount: Double,
-        currencySymbol: String = "₹"
+        currencySymbol: String = "₹",
+        isIncome: Boolean = false
     ) {
         if (!hasNotificationPermission(context)) return
         createNotificationChannels(context)
 
-        val addIntent = Intent(context, com.example.MainActivity::class.java).apply {
+        val addIntent = Intent(context, com.example.receiver.QuickAddActionReceiver::class.java).apply {
+            putExtra("notification_text", notificationText)
+            putExtra("notification_id", NOTIFICATION_ID_QUICK_ADD)
+            putExtra("is_income", isIncome)
+        }
+        val addPendingIntent = PendingIntent.getBroadcast(
+            context,
+            System.currentTimeMillis().toInt(),
+            addIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val contentIntent = Intent(context, com.example.MainActivity::class.java).apply {
             action = ACTION_QUICK_ADD
             putExtra(EXTRA_NOTIFICATION_TEXT, notificationText)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
-        val addPendingIntent = PendingIntent.getActivity(
+        val contentPendingIntent = PendingIntent.getActivity(
             context,
-            System.currentTimeMillis().toInt(),
-            addIntent,
+            (System.currentTimeMillis() + 1).toInt(),
+            contentIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -198,19 +222,143 @@ object BudgetNotificationManager {
         )
 
         val amountText = "$currencySymbol${String.format(Locale.getDefault(), "%.2f", parsedAmount)}"
+        val titlePrefix = if (isIncome) "Add $amountText Income?" else "Add $amountText to DhanaSetu?"
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_QUICK_ADD)
             .setSmallIcon(android.R.drawable.ic_input_add)
-            .setContentTitle("Add $amountText to SpendWise?")
+            .setContentTitle(titlePrefix)
             .setContentText(parsedTitle)
-            .addAction(0, "Add Expense", addPendingIntent)
+            .addAction(0, if (isIncome) "Add Income" else "Add Expense", addPendingIntent)
             .addAction(0, "Dismiss", dismissPendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(addPendingIntent)
+            .setContentIntent(contentPendingIntent)
             .build()
 
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_QUICK_ADD, notification)
+        } catch (_: SecurityException) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showWeeklySummaryNotification(context: Context, weeklySpent: Double, currencySymbol: String = "₹") {
+        if (!hasNotificationPermission(context)) return
+        createNotificationChannels(context)
+
+        val title = "📊 Weekly Spending Review"
+        val message = "You spent $currencySymbol${String.format(Locale.getDefault(), "%.2f", weeklySpent)} over the past 7 days. Tap to review your insights."
+
+        val tapIntent = Intent(context, com.example.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(context, 0, tapIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_SUMMARY)
+            .setSmallIcon(android.R.drawable.ic_menu_sort_by_size)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(3001, notification)
+        } catch (_: SecurityException) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showMonthEndNotification(context: Context, remainingBudget: Double, currencySymbol: String = "₹") {
+        if (!hasNotificationPermission(context)) return
+        createNotificationChannels(context)
+
+        val title = "🎯 Month-End Milestone"
+        val message = "Fantastic discipline! You successfully finished the month with $currencySymbol${String.format(Locale.getDefault(), "%.2f", remainingBudget)} remaining under budget."
+
+        val tapIntent = Intent(context, com.example.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(context, 0, tapIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_SUMMARY)
+            .setSmallIcon(android.R.drawable.ic_menu_agenda)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(3002, notification)
+        } catch (_: SecurityException) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showInactivityReminderNotification(context: Context, currencySymbol: String = "₹") {
+        if (!hasNotificationPermission(context)) return
+        createNotificationChannels(context)
+
+        val title = "💡 Quick Reminder"
+        val message = "It's been a couple of days since your last entry. Any cash or offline expenses to log today?"
+
+        val tapIntent = Intent(context, com.example.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(context, 0, tapIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_REMINDER)
+            .setSmallIcon(android.R.drawable.ic_menu_edit)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(3003, notification)
+        } catch (_: SecurityException) {}
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showAutoLoggedSubscriptionsNotification(
+        context: Context,
+        items: List<Pair<String, Double>>,
+        currencySymbol: String = "₹"
+    ) {
+        if (!hasNotificationPermission(context)) return
+        createNotificationChannels(context)
+
+        val total = items.sumOf { it.second }
+        val title = if (items.size == 1) "Subscription auto-logged" else "${items.size} subscriptions auto-logged"
+        val summary = items.joinToString(", ") {
+            "${it.first} $currencySymbol${String.format(Locale.getDefault(), "%.0f", it.second)}"
+        }
+        val message = "$summary — $currencySymbol${String.format(Locale.getDefault(), "%.2f", total)} total"
+
+        val tapIntent = Intent(context, com.example.MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context, 0, tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_AUTO_LOG)
+            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_AUTO_LOG, notification)
         } catch (_: SecurityException) {}
     }
 }

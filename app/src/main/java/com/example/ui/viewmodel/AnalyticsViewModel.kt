@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.ExpenseEntity
+import com.example.data.local.RecurringExpenseEntity
 import com.example.data.model.MonthlyAnalytics
 import com.example.data.repository.ExpenseRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,7 +18,9 @@ data class AnalyticsUiState(
     val analytics: MonthlyAnalytics? = null,
     val expenses: List<ExpenseEntity> = emptyList(),
     val selectedYear: Int = 0,
-    val selectedMonth: Int = 0
+    val selectedMonth: Int = 0,
+    val monthlyBudget: Double = 0.0,
+    val recurringExpenses: List<RecurringExpenseEntity> = emptyList()
 )
 
 @HiltViewModel
@@ -31,15 +34,19 @@ class AnalyticsViewModel @Inject constructor(
         monthlyAnalytics,
         allExpenses,
         selectedYear,
-        selectedMonth
-    ) { analytics, expenses, year, month ->
+        selectedMonth,
+        monthlyIncome
+    ) { analytics, expenses, year, month, income ->
         AnalyticsUiState(
             isLoading = false,
             analytics = analytics,
             expenses = expenses,
             selectedYear = year,
-            selectedMonth = month
+            selectedMonth = month,
+            monthlyBudget = income
         )
+    }.combine(allRecurringExpenses) { state, recurring ->
+        state.copy(recurringExpenses = recurring)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

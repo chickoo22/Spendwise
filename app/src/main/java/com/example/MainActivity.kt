@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -17,12 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -128,8 +128,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleSharedIntent(intent: Intent?) {
+        val action = intent?.action
         when {
-            intent?.action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
+            action == Intent.ACTION_SEND && intent.type == "text/plain" -> {
                 intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedText ->
                     homeViewModel.onWhatsAppTextShared(sharedText)
                 }
@@ -189,7 +190,7 @@ class MainActivity : FragmentActivity() {
         )
 
         val promptBuilder = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock SpendWise")
+            .setTitle("Unlock DhanaSetu")
             .setSubtitle("Use your phone's biometric or screen lock")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -203,9 +204,10 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun launchDeviceCredential() {
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+        @Suppress("DEPRECATION")
         val intent = keyguardManager.createConfirmDeviceCredentialIntent(
-            "Unlock SpendWise",
+            "Unlock DhanaSetu",
             "Confirm your screen lock to continue"
         )
         if (intent == null) {
@@ -213,6 +215,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         waitingForDeviceCredential = true
+        @Suppress("DEPRECATION")
         startActivityForResult(intent, DEVICE_CREDENTIAL_REQUEST)
     }
 
@@ -228,7 +231,6 @@ sealed class Route(val route: String) {
     object Home : Route("home")
     object Analytics : Route("analytics")
     object Transactions : Route("transactions")
-    object Goals : Route("goals")
     object Settings : Route("settings")
 }
 
@@ -254,20 +256,32 @@ fun SpendWiseApp() {
             }
         }
         false -> {
-            var showCurrencyScreen by remember { mutableStateOf(false) }
-            if (!showCurrencyScreen) {
-                WalkthroughScreen(
-                    onFinishWalkthrough = { reminderEnabled, reminderHour, reminderMinute ->
-                        settingsViewModel.saveReminderSettings(reminderEnabled, reminderHour, reminderMinute)
-                        showCurrencyScreen = true
-                    }
-                )
-            } else {
-                CurrencyOnboardingScreen(
-                    onCurrencySelected = { currency ->
-                        settingsViewModel.completeOnboardingWithCurrency(currency)
-                    }
-                )
+            var onboardingStep by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            
+            when (onboardingStep) {
+                0 -> {
+                    WalkthroughScreen(
+                        onFinishWalkthrough = { reminderEnabled, reminderHour, reminderMinute ->
+                            settingsViewModel.saveReminderSettings(reminderEnabled, reminderHour, reminderMinute)
+                            onboardingStep = 1
+                        }
+                    )
+                }
+                1 -> {
+                    CurrencyOnboardingScreen(
+                        onCurrencySelected = { currency ->
+                            settingsViewModel.updateCurrency(currency)
+                            onboardingStep = 2
+                        }
+                    )
+                }
+                2 -> {
+                    com.example.ui.screens.NotificationAccessOnboardingScreen(
+                        onContinue = {
+                            settingsViewModel.completeOnboardingWithCurrency(uiState.currentCurrency)
+                        }
+                    )
+                }
             }
         }
         true -> {
@@ -328,31 +342,12 @@ fun SpendWiseApp() {
                             },
                             icon = {
                                 Icon(
-                                    imageVector = if (currentRoute == Route.Transactions.route) Icons.Filled.ReceiptLong else Icons.Outlined.ReceiptLong,
+                                    imageVector = if (currentRoute == Route.Transactions.route) Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong,
                                     contentDescription = "Transactions"
                                 )
                             },
                             label = { Text("Activity") },
                             modifier = Modifier.testTag("nav_item_transactions")
-                        )
-
-                        NavigationBarItem(
-                            selected = currentRoute == Route.Goals.route,
-                            onClick = {
-                                navController.navigate(Route.Goals.route) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Savings,
-                                    contentDescription = "Goals"
-                                )
-                            },
-                            label = { Text("Goals") },
-                            modifier = Modifier.testTag("nav_item_goals")
                         )
 
                         NavigationBarItem(
@@ -394,8 +389,8 @@ fun SpendWiseApp() {
                             onPreviousMonth = { homeViewModel.prevMonth() },
                             onNextMonth = { homeViewModel.nextMonth() },
                             onResetCurrentMonth = { homeViewModel.resetToCurrentMonth() },
-                            onAddExpense = { title, amt, cat, time, payMethod, notes, isIncome ->
-                                homeViewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome)
+                            onAddExpense = { title, amt, cat, time, payMethod, notes, isIncome, reimbursable ->
+                                homeViewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome, reimbursable)
                             },
                             onUpdateExpense = { homeViewModel.updateExpense(it) },
                             onDeleteExpense = { homeViewModel.deleteExpense(it) },
@@ -410,13 +405,6 @@ fun SpendWiseApp() {
                             onMonthlyBudgetChange = { inc, pct ->
                                 homeViewModel.setMonthlyIncome(inc)
                                 homeViewModel.setDailyAlertPercentage(pct)
-                            },
-                            onNavigateToGoals = {
-                                navController.navigate(Route.Goals.route) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
                             },
                             onNavigateToRecurring = {
                                 navController.navigate(Route.Settings.route) {
@@ -438,8 +426,8 @@ fun SpendWiseApp() {
                                 availableCategories = uiState.availableCategories,
                                 currency = uiState.currentCurrency,
                                 onDismiss = { homeViewModel.dismissSharedExpense() },
-                                onConfirm = { title, amount, cat, payMethod, notes ->
-                                    homeViewModel.addExpense(title, amount, cat, System.currentTimeMillis(), payMethod, notes, false)
+                                onConfirm = { title, amount, cat, payMethod, notes, isIncome ->
+                                    homeViewModel.addExpense(title, amount, cat, System.currentTimeMillis(), payMethod, notes, isIncome)
                                     homeViewModel.dismissSharedExpense()
                                 },
                                 formatCurrency = { homeViewModel.formatCurrency(it) }
@@ -467,8 +455,8 @@ fun SpendWiseApp() {
 
                         TransactionsScreen(
                             uiState = uiState,
-                            onAddExpense = { title, amt, cat, time, payMethod, notes, isIncome ->
-                                transactionsViewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome)
+                            onAddExpense = { title, amt, cat, time, payMethod, notes, isIncome, reimbursable ->
+                                transactionsViewModel.addExpense(title, amt, cat, time, payMethod, notes, isIncome, reimbursable)
                             },
                             onUpdateExpense = { transactionsViewModel.updateExpense(it) },
                             onDeleteExpense = { transactionsViewModel.deleteExpense(it) },
@@ -481,14 +469,6 @@ fun SpendWiseApp() {
                             onNextMonth = { transactionsViewModel.nextMonth() },
                             onResetCurrentMonth = { transactionsViewModel.resetToCurrentMonth() },
                             onSelectMonth = { y, m -> transactionsViewModel.setMonth(y, m) }
-                        )
-                    }
-
-                    composable(Route.Goals.route) {
-                        val goalsViewModel: com.example.ui.viewmodel.GoalsViewModel = hiltViewModel()
-                        GoalsScreen(
-                            viewModel = goalsViewModel,
-                            formatCurrency = { goalsViewModel.getCurrencySymbol() + String.format(Locale.getDefault(), "%.2f", it) }
                         )
                     }
 

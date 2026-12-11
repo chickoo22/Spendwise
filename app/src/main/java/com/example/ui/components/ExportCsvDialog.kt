@@ -87,10 +87,10 @@ fun ExportCsvDialog(
 
     val suggestedFileName = remember(scopeSelection, selectedYear, selectedMonth) {
         if (scopeSelection == 0) {
-            "SpendWise_All_Expenses_$fileDateSuffix.csv"
+            "DhanaSetu_All_Expenses_$fileDateSuffix.csv"
         } else {
             val monthPadded = String.format(Locale.US, "%02d", selectedMonth + 1)
-            "SpendWise_Expenses_${selectedYear}_${monthPadded}_$fileDateSuffix.csv"
+            "DhanaSetu_Expenses_${selectedYear}_${monthPadded}_$fileDateSuffix.csv"
         }
     }
 
@@ -306,7 +306,7 @@ fun ExportCsvDialog(
                             val csvContent = CsvExporter.generateCsvContent(targetExpenses, currentCurrency.code)
                             val shareUri = CsvExporter.createShareableCsvUri(context, suggestedFileName, csvContent)
                             if (shareUri != null) {
-                                CsvExporter.shareCsvFile(context, shareUri, "SpendWise Expense Backup")
+                                CsvExporter.shareCsvFile(context, shareUri, "DhanaSetu Expense Backup")
                                 onDismiss()
                             } else {
                                 Toast.makeText(context, "Failed to prepare CSV for sharing", Toast.LENGTH_SHORT).show()

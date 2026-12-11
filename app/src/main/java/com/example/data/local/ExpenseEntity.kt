@@ -24,5 +24,6 @@ data class ExpenseEntity(
     val paymentMethod: String = "UPI",
     val notes: String = "",
     val isIncome: Boolean = false,
+    val reimbursableAmount: Double = 0.0,
     val recurringSourceId: Long? = null
 )

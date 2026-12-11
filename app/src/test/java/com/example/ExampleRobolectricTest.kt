@@ -11,14 +11,16 @@ import com.example.data.local.CategoryEntity
 import com.example.data.local.ExpenseDao
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.RecurringExpenseDao
+import com.example.data.local.RecurringExpenseEntity
 import com.example.data.local.UserSettingDao
-import com.example.data.local.UserSettingEntity
 import com.example.data.model.AvailableCurrencies
 import com.example.data.model.Category
 import com.example.data.model.CategoryBudgetProgress
 import com.example.data.model.Currency
 import com.example.data.repository.ExpenseRepository
 import com.example.util.CsvExporter
+import com.example.util.SmartExpenseParser
+import com.example.worker.SmartRemindersWorker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -66,6 +68,8 @@ class ExampleRobolectricTest {
     fun tearDown() {
         db.close()
     }
+
+    // ── Core app ───────────────────────────────────────────────────────────────
 
     @Test
     fun `read string from context`() {
@@ -192,6 +196,8 @@ class ExampleRobolectricTest {
         assertEquals(content, exportedFile.readText(Charsets.UTF_8))
     }
 
+    // ── Room / DAO ─────────────────────────────────────────────────────────────
+
     @Test
     fun `room database expense CRUD operations function correctly`() = runBlocking {
         val cal = Calendar.getInstance().apply {
@@ -308,6 +314,315 @@ class ExampleRobolectricTest {
     }
 
     @Test
+    fun `recurring occurrence insert is idempotent`() = runBlocking {
+        val occurrence = ExpenseEntity(
+            title = "Monthly rent",
+            amount = 1000.0,
+            categoryId = "housing",
+            categoryName = "Housing & Rent",
+            categoryIcon = "housing",
+            categoryColor = 0xFF6366F1L,
+            timestamp = 1775001600000L,
+            recurringSourceId = 42L
+        )
+
+        assertTrue(expenseDao.insertRecurringOccurrence(occurrence) > 0)
+        assertEquals(-1L, expenseDao.insertRecurringOccurrence(occurrence))
+        assertEquals(1, expenseDao.getAllExpenses().first().size)
+    }
+
+    @Test
+    fun `recurring expense dao CRUD operations function correctly`() = runBlocking {
+        val netflix = RecurringExpenseEntity(
+            title = "Netflix",
+            amount = 649.0,
+            categoryId = "subscriptions",
+            categoryName = "Subscriptions",
+            categoryIcon = "subscriptions",
+            categoryColor = 0xFF6366F1L,
+            frequency = "MONTHLY",
+            paymentMethod = "Card",
+            nextDueDate = System.currentTimeMillis(),
+            isActive = true
+        )
+        val id = recurringExpenseDao.insert(netflix)
+        assertTrue(id > 0)
+
+        val active = recurringExpenseDao.getActiveRecurring()
+        assertEquals(1, active.size)
+        assertEquals("Netflix", active[0].title)
+
+        val deactivated = active[0].copy(isActive = false)
+        recurringExpenseDao.update(deactivated)
+        val afterDeactivate = recurringExpenseDao.getActiveRecurring()
+        assertTrue(afterDeactivate.isEmpty())
+
+        recurringExpenseDao.delete(deactivated)
+        val afterDelete = recurringExpenseDao.getAllRecurring().first()
+        assertTrue(afterDelete.isEmpty())
+    }
+
+    // ── Recurring auto-log logic ───────────────────────────────────────────────
+
+    @Test
+    fun `auto-log inserts expense for due recurring entry and advances nextDueDate`() = runBlocking {
+        val pastDue = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, -1)
+            set(Calendar.HOUR_OF_DAY, 10)
+        }.timeInMillis
+
+        val recId = recurringExpenseDao.insert(
+            RecurringExpenseEntity(
+                title = "Spotify",
+                amount = 119.0,
+                categoryId = "subscriptions",
+                categoryName = "Subscriptions",
+                categoryIcon = "subscriptions",
+                categoryColor = 0xFF6366F1L,
+                frequency = "MONTHLY",
+                paymentMethod = "Card",
+                nextDueDate = pastDue,
+                isActive = true
+            )
+        )
+
+        // simulate what the worker does
+        val endOfToday = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+
+        val due = recurringExpenseDao.getActiveRecurring().filter { it.nextDueDate <= endOfToday }
+        assertEquals(1, due.size)
+
+        val rec = due[0]
+        val occurrence = ExpenseEntity(
+            title = rec.title, amount = rec.amount, categoryId = rec.categoryId,
+            categoryName = rec.categoryName, categoryIcon = rec.categoryIcon,
+            categoryColor = rec.categoryColor, timestamp = rec.nextDueDate,
+            paymentMethod = rec.paymentMethod, notes = rec.notes,
+            isIncome = rec.isIncome, recurringSourceId = rec.id
+        )
+        val inserted = expenseDao.insertRecurringOccurrence(occurrence)
+        assertTrue(inserted > 0)
+
+        val newDueDate = SmartRemindersWorker.advanceNextDueDate(rec.nextDueDate, rec.frequency)
+        recurringExpenseDao.update(rec.copy(nextDueDate = newDueDate, lastGeneratedTimestamp = System.currentTimeMillis()))
+
+        val expenses = expenseDao.getAllExpenses().first()
+        assertEquals(1, expenses.size)
+        assertEquals("Spotify", expenses[0].title)
+        assertEquals(119.0, expenses[0].amount, 0.001)
+        assertEquals(recId, expenses[0].recurringSourceId)
+
+        val updated = recurringExpenseDao.getActiveRecurring()
+        assertEquals(1, updated.size)
+        assertTrue(updated[0].nextDueDate > pastDue)
+    }
+
+    @Test
+    fun `auto-log is idempotent — running twice on same day does not duplicate`() = runBlocking {
+        val pastDue = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, -1)
+        }.timeInMillis
+
+        recurringExpenseDao.insert(
+            RecurringExpenseEntity(
+                title = "Amazon Prime",
+                amount = 299.0,
+                categoryId = "subscriptions",
+                categoryName = "Subscriptions",
+                categoryIcon = "subscriptions",
+                categoryColor = 0xFF6366F1L,
+                frequency = "MONTHLY",
+                paymentMethod = "Card",
+                nextDueDate = pastDue,
+                isActive = true
+            )
+        )
+
+        fun autoLog() = runBlocking {
+            val endOfToday = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+            }.timeInMillis
+            for (rec in recurringExpenseDao.getActiveRecurring().filter { it.nextDueDate <= endOfToday }) {
+                val occurrence = ExpenseEntity(
+                    title = rec.title, amount = rec.amount, categoryId = rec.categoryId,
+                    categoryName = rec.categoryName, categoryIcon = rec.categoryIcon,
+                    categoryColor = rec.categoryColor, timestamp = rec.nextDueDate,
+                    paymentMethod = rec.paymentMethod, notes = rec.notes,
+                    isIncome = rec.isIncome, recurringSourceId = rec.id
+                )
+                val inserted = expenseDao.insertRecurringOccurrence(occurrence)
+                if (inserted > 0) {
+                    recurringExpenseDao.update(
+                        rec.copy(nextDueDate = SmartRemindersWorker.advanceNextDueDate(rec.nextDueDate, rec.frequency))
+                    )
+                }
+            }
+        }
+
+        autoLog()
+        autoLog() // second run — nextDueDate is now in the future, should not re-insert
+
+        val all = expenseDao.getAllExpenses().first()
+        assertEquals(1, all.size)
+    }
+
+    @Test
+    fun `inactive recurring expenses are not auto-logged`() = runBlocking {
+        recurringExpenseDao.insert(
+            RecurringExpenseEntity(
+                title = "Old Gym",
+                amount = 800.0,
+                categoryId = "health",
+                categoryName = "Health",
+                categoryIcon = "health",
+                categoryColor = 0xFF10B981L,
+                frequency = "MONTHLY",
+                nextDueDate = System.currentTimeMillis() - 1000,
+                isActive = false
+            )
+        )
+
+        val active = recurringExpenseDao.getActiveRecurring()
+        assertTrue(active.isEmpty())
+        assertTrue(expenseDao.getAllExpenses().first().isEmpty())
+    }
+
+    @Test
+    fun `future-dated recurring expenses are not auto-logged today`() = runBlocking {
+        val futureDue = Calendar.getInstance().apply {
+            add(Calendar.MONTH, 1)
+        }.timeInMillis
+
+        recurringExpenseDao.insert(
+            RecurringExpenseEntity(
+                title = "Annual Domain",
+                amount = 999.0,
+                categoryId = "subscriptions",
+                categoryName = "Subscriptions",
+                categoryIcon = "subscriptions",
+                categoryColor = 0xFF6366F1L,
+                frequency = "MONTHLY",
+                nextDueDate = futureDue,
+                isActive = true
+            )
+        )
+
+        val endOfToday = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+
+        val due = recurringExpenseDao.getActiveRecurring().filter { it.nextDueDate <= endOfToday }
+        assertTrue(due.isEmpty())
+    }
+
+    @Test
+    fun `advanceNextDueDate advances monthly by one calendar month`() {
+        val nov10 = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0, 0)
+        }.timeInMillis
+
+        val result = SmartRemindersWorker.advanceNextDueDate(nov10, "MONTHLY")
+        val cal = Calendar.getInstance().apply { timeInMillis = result }
+
+        assertEquals(Calendar.DECEMBER, cal.get(Calendar.MONTH))
+        assertEquals(10, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(2026, cal.get(Calendar.YEAR))
+    }
+
+    @Test
+    fun `advanceNextDueDate advances weekly by exactly 7 days`() {
+        val nov10 = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0, 0)
+        }.timeInMillis
+
+        val result = SmartRemindersWorker.advanceNextDueDate(nov10, "WEEKLY")
+        val cal = Calendar.getInstance().apply { timeInMillis = result }
+
+        assertEquals(Calendar.NOVEMBER, cal.get(Calendar.MONTH))
+        assertEquals(17, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(2026, cal.get(Calendar.YEAR))
+    }
+
+    @Test
+    fun `advanceNextDueDate advances daily by exactly 1 day`() {
+        val nov10 = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0, 0)
+        }.timeInMillis
+
+        val result = SmartRemindersWorker.advanceNextDueDate(nov10, "DAILY")
+        val cal = Calendar.getInstance().apply { timeInMillis = result }
+
+        assertEquals(Calendar.NOVEMBER, cal.get(Calendar.MONTH))
+        assertEquals(11, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(2026, cal.get(Calendar.YEAR))
+    }
+
+    @Test
+    fun `advanceNextDueDate handles month-end correctly (Jan 31 -> Feb 28)`() {
+        val jan31 = Calendar.getInstance().apply {
+            set(2026, Calendar.JANUARY, 31, 12, 0, 0, 0)
+        }.timeInMillis
+
+        val result = SmartRemindersWorker.advanceNextDueDate(jan31, "MONTHLY")
+        val cal = Calendar.getInstance().apply { timeInMillis = result }
+
+        assertEquals(Calendar.FEBRUARY, cal.get(Calendar.MONTH))
+        assertEquals(28, cal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(2026, cal.get(Calendar.YEAR))
+    }
+
+    @Test
+    fun `multiple recurring expenses all auto-logged when due`() = runBlocking {
+        val pastDue = System.currentTimeMillis() - 60_000L
+
+        recurringExpenseDao.insert(
+            RecurringExpenseEntity(
+                title = "Netflix", amount = 649.0, categoryId = "subscriptions",
+                categoryName = "Subscriptions", categoryIcon = "subscriptions",
+                categoryColor = 0xFF6366F1L, frequency = "MONTHLY",
+                nextDueDate = pastDue, isActive = true
+            )
+        )
+        recurringExpenseDao.insert(
+            RecurringExpenseEntity(
+                title = "Spotify", amount = 119.0, categoryId = "subscriptions",
+                categoryName = "Subscriptions", categoryIcon = "subscriptions",
+                categoryColor = 0xFF6366F1L, frequency = "MONTHLY",
+                nextDueDate = pastDue, isActive = true
+            )
+        )
+
+        val endOfToday = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999)
+        }.timeInMillis
+
+        for (rec in recurringExpenseDao.getActiveRecurring().filter { it.nextDueDate <= endOfToday }) {
+            val occ = ExpenseEntity(
+                title = rec.title, amount = rec.amount, categoryId = rec.categoryId,
+                categoryName = rec.categoryName, categoryIcon = rec.categoryIcon,
+                categoryColor = rec.categoryColor, timestamp = rec.nextDueDate,
+                paymentMethod = rec.paymentMethod, notes = rec.notes,
+                isIncome = rec.isIncome, recurringSourceId = rec.id
+            )
+            expenseDao.insertRecurringOccurrence(occ)
+        }
+
+        val all = expenseDao.getAllExpenses().first()
+        assertEquals(2, all.size)
+        val titles = all.map { it.title }.toSet()
+        assertTrue(titles.contains("Netflix"))
+        assertTrue(titles.contains("Spotify"))
+    }
+
+    // ── ViewModel analytics ────────────────────────────────────────────────────
+
+    @Test
     fun `viewmodel monthly analytics and overall budget calculations are mathematically sound`() {
         val cal = Calendar.getInstance().apply {
             set(2026, Calendar.SEPTEMBER, 10, 14, 0, 0)
@@ -380,24 +695,6 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `recurring occurrence insert is idempotent`() = runBlocking {
-        val occurrence = ExpenseEntity(
-            title = "Monthly rent",
-            amount = 1000.0,
-            categoryId = "housing",
-            categoryName = "Housing & Rent",
-            categoryIcon = "housing",
-            categoryColor = 0xFF6366F1L,
-            timestamp = 1775001600000L,
-            recurringSourceId = 42L
-        )
-
-        assertTrue(expenseDao.insertRecurringOccurrence(occurrence) > 0)
-        assertEquals(-1L, expenseDao.insertRecurringOccurrence(occurrence))
-        assertEquals(1, expenseDao.getAllExpenses().first().size)
-    }
-
-    @Test
     fun `income does not count against a category budget`() {
         val timestamp = Calendar.getInstance().apply {
             set(2026, Calendar.SEPTEMBER, 10, 12, 0, 0)
@@ -427,5 +724,119 @@ class ExampleRobolectricTest {
         )
 
         assertEquals(0.0, progress.first { it.categoryId == "food" }.spentAmount, 0.001)
+    }
+
+    // ── SmartExpenseParser ─────────────────────────────────────────────────────
+
+    @Test
+    fun `parser correctly identifies UPI payment and extracts merchant and category`() {
+        val parsed = SmartExpenseParser.parse(
+            "Paid ₹1,250.50 to Uber via UPI. Ref 983721",
+            Category.defaultCategories
+        )
+        assertEquals(1250.50, parsed.amount, 0.001)
+        assertEquals("Uber", parsed.title)
+        assertEquals("transport", parsed.categoryId)
+        assertEquals("UPI", parsed.paymentMethod)
+        assertFalse(parsed.isIncome)
+    }
+
+    @Test
+    fun `parser identifies credit card payment to Netflix as subscription`() {
+        val parsed = SmartExpenseParser.parse(
+            "Your credit card was charged INR 499.00 at Netflix on 12 Nov. Txn 442211",
+            Category.defaultCategories
+        )
+        assertEquals(499.00, parsed.amount, 0.001)
+        assertEquals("Netflix", parsed.title)
+        assertEquals("subscriptions", parsed.categoryId)
+        assertEquals("Card", parsed.paymentMethod)
+    }
+
+    @Test
+    fun `parser does not treat date or reference number as amount`() {
+        val parsed = SmartExpenseParser.parse(
+            "Payment reminder on 12 Nov. Reference 847299.",
+            Category.defaultCategories
+        )
+        assertEquals(0.0, parsed.amount, 0.001)
+    }
+
+    @Test
+    fun `parser flags credited message as income`() {
+        val parsed = SmartExpenseParser.parse(
+            "₹5,000 has been credited to your account from Employer Ltd",
+            Category.defaultCategories
+        )
+        assertEquals(5000.0, parsed.amount, 0.001)
+        assertTrue(parsed.isIncome)
+    }
+
+    @Test
+    fun `parser flags reversal message as income`() {
+        val parsed = SmartExpenseParser.parse(
+            "Reversal of ₹299 credited to your account",
+            Category.defaultCategories
+        )
+        assertTrue(parsed.isIncome)
+    }
+
+    @Test
+    fun `parser extracts Swiggy order and categorises as food`() {
+        val parsed = SmartExpenseParser.parse(
+            "Paid ₹342 to Swiggy via UPI",
+            Category.defaultCategories
+        )
+        assertEquals(342.0, parsed.amount, 0.001)
+        assertEquals("food", parsed.categoryId)
+    }
+
+    @Test
+    fun `parser extracts grocery store and categorises correctly`() {
+        val parsed = SmartExpenseParser.parse(
+            "Debited ₹850 for Blinkit order. UPI Ref 112233",
+            Category.defaultCategories
+        )
+        assertEquals(850.0, parsed.amount, 0.001)
+        assertEquals("groceries", parsed.categoryId)
+    }
+
+    @Test
+    fun `parser handles amount with comma thousands separator`() {
+        val parsed = SmartExpenseParser.parse(
+            "₹12,500.00 debited from your account to Flipkart",
+            Category.defaultCategories
+        )
+        assertEquals(12500.0, parsed.amount, 0.001)
+        assertEquals("shopping", parsed.categoryId)
+    }
+
+    @Test
+    fun `parser handles zero amount gracefully when no payment pattern matches`() {
+        val parsed = SmartExpenseParser.parse(
+            "Your OTP for login is 456789. Valid for 5 minutes.",
+            Category.defaultCategories
+        )
+        assertEquals(0.0, parsed.amount, 0.001)
+    }
+
+    @Test
+    fun `parser extracts Spotify and categorises as subscriptions`() {
+        val parsed = SmartExpenseParser.parse(
+            "Paid ₹119 to Spotify via UPI",
+            Category.defaultCategories
+        )
+        assertEquals(119.0, parsed.amount, 0.001)
+        assertEquals("subscriptions", parsed.categoryId)
+    }
+
+    @Test
+    fun `parser correctly identifies fuel purchase as transport`() {
+        val parsed = SmartExpenseParser.parse(
+            "Paid ₹2,000 for petrol at HP fuel station via UPI",
+            Category.defaultCategories
+        )
+        assertEquals(2000.0, parsed.amount, 0.001)
+        assertEquals("transport", parsed.categoryId)
     }
 }

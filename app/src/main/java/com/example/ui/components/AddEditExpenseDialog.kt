@@ -79,7 +79,7 @@ fun AddEditExpenseDialog(
     currency: Currency,
     availableCategories: List<Category>,
     onDismiss: () -> Unit,
-    onSave: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit,
+    onSave: (title: String, amount: Double, category: Category, timestamp: Long, paymentMethod: String, notes: String, isIncome: Boolean, reimbursableAmount: Double) -> Unit,
     onDelete: ((ExpenseEntity) -> Unit)? = null,
     onAddCustomCategory: ((name: String, iconKey: String, colorHex: Long) -> Unit)? = null
 ) {
@@ -89,6 +89,10 @@ fun AddEditExpenseDialog(
         mutableStateOf(existingExpense?.let { String.format(Locale.US, "%.2f", it.amount) } ?: "")
     }
     var titleText by remember { mutableStateOf(existingExpense?.title.orEmpty()) }
+    var reimbursableText by remember {
+        mutableStateOf(existingExpense?.reimbursableAmount?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.2f", it) } ?: "")
+    }
+    var isSplit by remember { mutableStateOf(existingExpense?.reimbursableAmount?.let { it > 0 } ?: false) }
     var isIncome by remember { mutableStateOf(existingExpense?.isIncome ?: false) }
     var selectedCategory by remember {
         mutableStateOf(
@@ -238,14 +242,14 @@ fun AddEditExpenseDialog(
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { isIncome = true }
                             .testTag("tab_income"),
-                        color = if (isIncome) Color(0xFF10B981) else Color.Transparent,
+                        color = if (isIncome) MaterialTheme.colorScheme.inverseSurface else Color.Transparent,
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = "Income Credit",
                                 fontWeight = FontWeight.Bold,
-                                color = if (isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isIncome) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -279,6 +283,51 @@ fun AddEditExpenseDialog(
                         .testTag("amount_input"),
                     shape = RoundedCornerShape(14.dp)
                 )
+
+                if (!isIncome) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { isSplit = !isSplit }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = isSplit,
+                            onCheckedChange = { isSplit = it }
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Split this bill / Expected reimbursement",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (isSplit) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = reimbursableText,
+                            onValueChange = { reimbursableText = it },
+                            label = { Text("Amount owed to you") },
+                            placeholder = { Text("0.00") },
+                            leadingIcon = {
+                                Text(
+                                    text = currency.symbol,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.padding(start = 12.dp)
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -377,7 +426,7 @@ fun AddEditExpenseDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "+ Add New",
+                                    text = "Add New",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -553,21 +602,21 @@ fun AddEditExpenseDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (isEditing && onDelete != null && existingExpense != null) {
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(46.dp)
                                 .testTag("delete_transaction_button"),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Delete")
+                            Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Delete", maxLines = 1, fontSize = 12.sp)
                         }
                     }
 
@@ -578,21 +627,22 @@ fun AddEditExpenseDialog(
                                 amountError = "Please enter a valid amount"
                                 return@Button
                             }
-                            onSave(titleText.trim(), amt, selectedCategory, timestamp, paymentMethod, notes, isIncome)
+                            val reimbursableAmt = if (!isIncome && isSplit) reimbursableText.toDoubleOrNull() ?: 0.0 else 0.0
+                            onSave(titleText.trim(), amt, selectedCategory, timestamp, paymentMethod, notes, isIncome, reimbursableAmt)
                             onDismiss()
                         },
                         modifier = Modifier
-                            .weight(2f)
-                            .height(50.dp)
+                            .weight(if (isEditing) 1.3f else 1f)
+                            .height(46.dp)
                             .testTag("save_transaction_button"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isIncome) Color(0xFF10B981) else MaterialTheme.colorScheme.primary
+                            containerColor = MaterialTheme.colorScheme.primary
                         )
                     ) {
-                        Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = if (isEditing) "Update" else "Save Transaction", fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = if (isEditing) "Update" else "Save", fontWeight = FontWeight.Bold, maxLines = 1, fontSize = 12.sp)
                     }
                 }
             }

@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -74,7 +76,7 @@ abstract class ExpenseViewModel(
         selectedMonth
     ) { expenses, year, month ->
         calculateMonthlyAnalytics(expenses, year, month)
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         calculateMonthlyAnalytics(emptyList(), calendarInstance.get(Calendar.YEAR), calendarInstance.get(Calendar.MONTH))
@@ -134,7 +136,8 @@ abstract class ExpenseViewModel(
         timestamp: Long = System.currentTimeMillis(),
         paymentMethod: String = "UPI",
         notes: String = "",
-        isIncome: Boolean = false
+        isIncome: Boolean = false,
+        reimbursableAmount: Double = 0.0
     ) {
         viewModelScope.launch {
             val entity = ExpenseEntity(
@@ -147,7 +150,8 @@ abstract class ExpenseViewModel(
                 timestamp = timestamp,
                 paymentMethod = paymentMethod,
                 notes = notes.trim(),
-                isIncome = isIncome
+                isIncome = isIncome,
+                reimbursableAmount = reimbursableAmount
             )
             repository.insertExpense(entity)
             if (!isIncome) {
@@ -294,13 +298,13 @@ abstract class ExpenseViewModel(
             cal.get(Calendar.YEAR) == prevYear && cal.get(Calendar.MONTH) == prevMonth && !item.isIncome
         }
 
-        val totalSpent = currentMonthExpenses.sumOf { it.amount }
+        val totalSpent = currentMonthExpenses.sumOf { it.amount - it.reimbursableAmount }
         val currentMonthIncomeItems = allExpenses.filter { item ->
             cal.timeInMillis = item.timestamp
             cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month && item.isIncome
         }
         val totalIncome = currentMonthIncomeItems.sumOf { it.amount }
-        val prevMonthTotal = prevMonthExpenses.sumOf { it.amount }
+        val prevMonthTotal = prevMonthExpenses.sumOf { it.amount - it.reimbursableAmount }
 
         val percentChange: Double? = if (prevMonthTotal > 0.0) {
             ((totalSpent - prevMonthTotal) / prevMonthTotal) * 100.0
@@ -316,7 +320,7 @@ abstract class ExpenseViewModel(
         for (item in currentMonthExpenses) {
             cal.timeInMillis = item.timestamp
             val d = cal.get(Calendar.DAY_OF_MONTH)
-            dailyMap[d] = (dailyMap[d] ?: 0.0) + item.amount
+            dailyMap[d] = (dailyMap[d] ?: 0.0) + (item.amount - item.reimbursableAmount)
         }
 
         var highestDay = 1
@@ -343,7 +347,7 @@ abstract class ExpenseViewModel(
 
         val categoryGroup = currentMonthExpenses.groupBy { it.categoryId }
         val categoryBreakdowns = categoryGroup.map { (catId, items) ->
-            val catTotal = items.sumOf { it.amount }
+            val catTotal = items.sumOf { it.amount - it.reimbursableAmount }
             val pct = if (totalSpent > 0.0) ((catTotal / totalSpent) * 100.0).toFloat() else 0f
             val first = items.first()
             CategorySpending(
@@ -374,7 +378,7 @@ abstract class ExpenseViewModel(
             val mTotal = allExpenses.filter { item ->
                 cal.timeInMillis = item.timestamp
                 cal.get(Calendar.YEAR) == tYear && cal.get(Calendar.MONTH) == tMonth && !item.isIncome
-            }.sumOf { it.amount }
+            }.sumOf { it.amount - it.reimbursableAmount }
 
             trends.add(
                 MonthlyTrendPoint(

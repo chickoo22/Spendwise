@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,11 +56,12 @@ fun SmartParseExpenseDialog(
     availableCategories: List<Category>,
     currency: Currency,
     onDismiss: () -> Unit,
-    onConfirm: (title: String, amount: Double, category: Category, paymentMethod: String, notes: String) -> Unit,
+    onConfirm: (title: String, amount: Double, category: Category, paymentMethod: String, notes: String, isIncome: Boolean) -> Unit,
     formatCurrency: (Double) -> String
 ) {
     var title by remember { mutableStateOf(parsed.title) }
     var amountText by remember { mutableStateOf(if (parsed.amount > 0) parsed.amount.toString() else "") }
+    var isIncome by remember { mutableStateOf(parsed.isIncome) }
     var selectedCategory by remember {
         mutableStateOf(availableCategories.find { it.id == parsed.categoryId } ?: availableCategories.first())
     }
@@ -130,6 +132,54 @@ fun SmartParseExpenseDialog(
                             contentDescription = "Close",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { isIncome = false },
+                        color = if (!isIncome) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Expense",
+                                fontWeight = FontWeight.Bold,
+                                color = if (!isIncome) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { isIncome = true },
+                        color = if (isIncome) MaterialTheme.colorScheme.inverseSurface else Color.Transparent,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Income Credit",
+                                fontWeight = FontWeight.Bold,
+                                color = if (isIncome) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -223,7 +273,7 @@ fun SmartParseExpenseDialog(
                                 amountError = "Invalid amount"
                                 return@Button
                             }
-                            onConfirm(title.trim(), amt, selectedCategory, paymentMethod, notes)
+                            onConfirm(title.trim(), amt, selectedCategory, paymentMethod, notes, isIncome)
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)

@@ -259,7 +259,7 @@ private fun NotificationAccessPage() {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "SpendWise can detect UPI payments from GPay, PhonePe & Paytm and prompt you to log them instantly — no typing needed.",
+            text = "DhanaSetu can detect UPI payments from GPay, PhonePe & Paytm and prompt you to log them instantly — no typing needed.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
