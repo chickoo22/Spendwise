@@ -177,7 +177,9 @@ fun TransactionsScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.testTag("transactions_add_fab")
+                modifier = Modifier
+                    .testTag("transactions_add_fab")
+                    .padding(bottom = 76.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp),
