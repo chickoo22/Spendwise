@@ -12,14 +12,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PremiumWhite,
+    primary = GoldAccent,
     onPrimary = PremiumBlack,
-    primaryContainer = PremiumCharcoal,
-    onPrimaryContainer = PremiumWhite,
-    secondary = PremiumWhite,
+    primaryContainer = Color(0xFF1C1600),
+    onPrimaryContainer = GoldAccent,
+    secondary = GoldAccent,
     onSecondary = PremiumBlack,
     secondaryContainer = PremiumDarkGray,
-    onSecondaryContainer = PremiumWhite,
+    onSecondaryContainer = GoldAccent,
     tertiary = PremiumLightGray,
     onTertiary = PremiumBlack,
     background = PremiumBlack,
@@ -36,11 +36,11 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = PremiumBlack,
+    primary = GoldAccentDim,
     onPrimary = PremiumWhite,
-    primaryContainer = PremiumLightGray,
-    onPrimaryContainer = PremiumBlack,
-    secondary = PremiumBlack,
+    primaryContainer = Color(0xFFFDF3D0),
+    onPrimaryContainer = Color(0xFF3A2800),
+    secondary = GoldAccentDim,
     onSecondary = PremiumWhite,
     secondaryContainer = PremiumOffWhite,
     onSecondaryContainer = PremiumBlack,

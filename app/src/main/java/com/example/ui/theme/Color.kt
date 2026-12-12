@@ -13,5 +13,8 @@ val PremiumWhite = Color(0xFFFFFFFF)
 // Keep standard semantic colors for errors but make them muted if needed.
 // However, the prompt says "ultra premium, Monochrome", so even errors could be stark black/white,
 // but usually we keep a muted semantic red just for basic usability.
-val MonochromeError = Color(0xFF7F7F7F) // Using gray for error to stay truly monochrome
+val GoldAccent = Color(0xFFD4AF37)
+val GoldAccentDim = Color(0xFF8A6F1A)
+
+val MonochromeError = Color(0xFF7F7F7F)
 val MonochromeErrorContainer = Color(0xFF333333)

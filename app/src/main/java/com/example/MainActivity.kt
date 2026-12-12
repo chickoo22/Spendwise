@@ -14,7 +14,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -464,7 +466,7 @@ private fun FloatingBottomNav(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
+                .height(72.dp)
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -472,6 +474,7 @@ private fun FloatingBottomNav(
             NavPillItem(
                 icon = if (currentRoute == Route.Home.route || currentRoute == null)
                     Icons.Filled.Home else Icons.Outlined.Home,
+                label = "Home",
                 selected = currentRoute == Route.Home.route || currentRoute == null,
                 testTag = "nav_item_home",
                 onClick = { onNavigate(Route.Home.route) }
@@ -479,6 +482,7 @@ private fun FloatingBottomNav(
             NavPillItem(
                 icon = if (currentRoute == Route.Analytics.route)
                     Icons.Filled.BarChart else Icons.Outlined.BarChart,
+                label = "Insights",
                 selected = currentRoute == Route.Analytics.route,
                 testTag = "nav_item_analytics",
                 onClick = { onNavigate(Route.Analytics.route) }
@@ -486,6 +490,7 @@ private fun FloatingBottomNav(
             NavPillItem(
                 icon = if (currentRoute == Route.Transactions.route)
                     Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong,
+                label = "Activity",
                 selected = currentRoute == Route.Transactions.route,
                 testTag = "nav_item_transactions",
                 onClick = { onNavigate(Route.Transactions.route) }
@@ -493,6 +498,7 @@ private fun FloatingBottomNav(
             NavPillItem(
                 icon = if (currentRoute == Route.Settings.route)
                     Icons.Filled.Settings else Icons.Outlined.Settings,
+                label = "Settings",
                 selected = currentRoute == Route.Settings.route,
                 testTag = "nav_item_settings",
                 onClick = { onNavigate(Route.Settings.route) }
@@ -504,30 +510,41 @@ private fun FloatingBottomNav(
 @Composable
 private fun NavPillItem(
     icon: ImageVector,
+    label: String,
     selected: Boolean,
     testTag: String,
     onClick: () -> Unit
 ) {
-    Box(
+    val tint = if (selected)
+        MaterialTheme.colorScheme.primary
+    else
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+
+    Column(
         modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(12.dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                 else Color.Transparent
             )
             .clickable(onClick = onClick)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
+            .testTag(testTag)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
-            tint = if (selected)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-            modifier = Modifier.size(24.dp)
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1
         )
     }
 }
