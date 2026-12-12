@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,28 +57,21 @@ fun ExpenseItemCard(
     formatCurrency: (Double) -> String,
     onEdit: (ExpenseEntity) -> Unit,
     onDelete: (ExpenseEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // When true the Card shell is omitted — caller wraps a group in its own container
+    isGrouped: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()) }
     val formattedDate = remember(expense.timestamp) { dateFormat.format(Date(expense.timestamp)) }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("expense_item_${expense.id}")
-            .clickable { onEdit(expense) },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable { onEdit(expense) }
+                .testTag("expense_item_${expense.id}")
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -257,6 +251,20 @@ fun ExpenseItemCard(
                 }
             }
         }
-    }
+    } // end rowContent lambda
 
+    if (isGrouped) {
+        rowContent()
+    } else {
+        Card(
+            modifier = modifier
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            rowContent()
+        }
+    }
 }

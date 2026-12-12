@@ -737,26 +737,43 @@ fun HomeScreen(
                             }
                         }
                     }
-                    items(dayExpenses, key = { it.id }) { item ->
-                        ExpenseItemCard(
-                            expense = item,
-                            formatCurrency = formatCurrency,
-                            onEdit = { expenseToEdit = it },
-                            onDelete = { expense ->
-                                onDeleteExpense(expense)
-                                scope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = "Transaction deleted",
-                                        actionLabel = "Undo",
-                                        duration = SnackbarDuration.Short
+                    item(key = "group_$dateLabel") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            dayExpenses.forEachIndexed { index, expense ->
+                                if (index > 0) {
+                                    androidx.compose.material3.HorizontalDivider(
+                                        modifier = Modifier.padding(start = 74.dp),
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
                                     )
-                                    if (result == SnackbarResult.ActionPerformed) {
-                                        onReinsertExpense(expense)
-                                    }
                                 }
-                            },
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
+                                ExpenseItemCard(
+                                    expense = expense,
+                                    formatCurrency = formatCurrency,
+                                    onEdit = { expenseToEdit = it },
+                                    onDelete = { exp ->
+                                        onDeleteExpense(exp)
+                                        scope.launch {
+                                            val result = snackbarHostState.showSnackbar(
+                                                message = "Transaction deleted",
+                                                actionLabel = "Undo",
+                                                duration = SnackbarDuration.Short
+                                            )
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                onReinsertExpense(exp)
+                                            }
+                                        }
+                                    },
+                                    isGrouped = true
+                                )
+                            }
+                        }
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
             }
