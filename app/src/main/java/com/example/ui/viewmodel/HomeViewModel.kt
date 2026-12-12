@@ -4,12 +4,10 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.RecurringExpenseEntity
-import com.example.data.local.SavingGoalEntity
 import com.example.data.model.Category
 import com.example.data.model.Currency
 import com.example.data.model.MonthlyAnalytics
 import com.example.data.repository.ExpenseRepository
-import com.example.data.repository.SavingGoalRepository
 import java.util.Calendar
 import com.example.util.ParsedExpense
 import com.example.util.SmartExpenseParser
@@ -38,30 +36,19 @@ data class HomeUiState(
     val selectedCategoryFilter: String? = null,
     val totalExpenseCount: Int = 0,
     val monthlyIncome: Double = 0.0,
-    val dailyAlertPercentage: Int = 80,
-    val topGoal: SavingGoalEntity? = null
+    val dailyAlertPercentage: Int = 80
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     application: Application,
     repository: ExpenseRepository,
-    appSettingsManager: com.example.data.local.AppSettingsManager,
-    savingGoalRepository: SavingGoalRepository
+    appSettingsManager: com.example.data.local.AppSettingsManager
 ) : ExpenseViewModel(application, repository, appSettingsManager) {
 
     private val _sharedParsedExpense = MutableStateFlow<ParsedExpense?>(null)
     private val _searchQuery = MutableStateFlow("")
     private val _selectedCategoryFilter = MutableStateFlow<String?>(null)
-    private val _topGoal = MutableStateFlow<SavingGoalEntity?>(null)
-
-    init {
-        viewModelScope.launch(Dispatchers.IO) {
-            savingGoalRepository.getActiveGoals().collect { goals ->
-                _topGoal.value = goals.minByOrNull { it.deadline ?: Long.MAX_VALUE }
-            }
-        }
-    }
 
     val uiState: StateFlow<HomeUiState> = combine(
         combine(monthlyAnalytics, allExpenses, currentCurrency, customCategories) { a, e, c, cc ->
@@ -70,7 +57,7 @@ class HomeViewModel @Inject constructor(
         combine(selectedYear, selectedMonth, allRecurringExpenses, _sharedParsedExpense) { y, m, r, s ->
             arrayOf(y, m, r, s)
         },
-        combine(_searchQuery, _selectedCategoryFilter, _topGoal) { q, f, goal -> Triple(q, f, goal) },
+        combine(_searchQuery, _selectedCategoryFilter) { q, f -> Pair(q, f) },
         combine(monthlyIncome, dailyAlertPercentage) { inc, pct -> Pair(inc, pct) }
     ) { arr1, arr2, filters, budget ->
 
@@ -80,7 +67,6 @@ class HomeViewModel @Inject constructor(
         val month = arr2[1] as Int
         val query = filters.first
         val categoryFilter = filters.second
-        val topGoal = filters.third
 
         val cal = Calendar.getInstance()
         val monthExpenses = allExpensesList.filter { expense ->
@@ -109,8 +95,7 @@ class HomeViewModel @Inject constructor(
             selectedCategoryFilter = categoryFilter,
             totalExpenseCount = monthExpenses.size,
             monthlyIncome = budget.first,
-            dailyAlertPercentage = budget.second,
-            topGoal = topGoal
+            dailyAlertPercentage = budget.second
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,

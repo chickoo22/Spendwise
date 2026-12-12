@@ -340,14 +340,13 @@ fun AnalyticsScreen(
                             ctaLabel = "Check eligibility →",
                             iconType = "invest"
                         )
-                        analytics.totalSpent > 1000.0 -> AffiliateOffer(
-                            headline = "Invest 10% of your monthly spend",
+                        else -> AffiliateOffer(
+                            headline = "Invest a part of your monthly spend",
                             subtext = "Groww Mutual Funds  •  Start SIP from ₹100/month",
                             url = "https://groww.in/mutual-funds",
                             ctaLabel = "Start investing →",
                             iconType = "invest"
                         )
-                        else -> null
                     }
                 }
                 val affiliateContext = LocalContext.current

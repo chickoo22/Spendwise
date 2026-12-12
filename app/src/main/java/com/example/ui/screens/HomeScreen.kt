@@ -105,7 +105,6 @@ fun HomeScreen(
     onChangeCurrencyRequested: () -> Unit,
     formatCurrency: (Double) -> String,
     onMonthlyBudgetChange: (income: Double, alertPct: Int) -> Unit = { _, _ -> },
-    onNavigateToGoals: () -> Unit = {},
     onNavigateToRecurring: () -> Unit = {},
     onAddCustomCategory: (name: String, iconKey: String, colorHex: Long) -> Unit = { _, _, _ -> },
     onReinsertExpense: (ExpenseEntity) -> Unit = {},
@@ -495,17 +494,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            uiState.topGoal?.let { goal ->
-                item {
-                    GoalTeaserCard(
-                        goal = goal,
-                        formatCurrency = formatCurrency,
-                        onNavigateToGoals = onNavigateToGoals
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-
             if (upcomingRecurring != null) {
                 item {
                     Card(
@@ -809,15 +797,19 @@ fun HomeScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    val inc = (budgetInput.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
-                    val pct = (alertPctInput.toIntOrNull() ?: 80).coerceIn(1, 100)
-                    onMonthlyBudgetChange(inc, pct)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                Button(
+                    enabled = budgetInput.isNotBlank() && budgetInput.toDoubleOrNull() != null,
+                    onClick = {
+                        val inc = budgetInput.toDouble().coerceAtLeast(0.0)
+                        val pct = if (alertPctInput.isBlank()) 80
+                                  else (alertPctInput.toIntOrNull() ?: 80).coerceIn(1, 100)
+                        onMonthlyBudgetChange(inc, pct)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        showBudgetDialog = false
                     }
-                    showBudgetDialog = false
-                }) { Text("Save") }
+                ) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = { showBudgetDialog = false }) { Text("Cancel") }

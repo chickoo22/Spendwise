@@ -10,6 +10,7 @@ import com.example.worker.DailyReminderWorker
 import com.example.worker.NightlySummaryWorker
 import com.example.worker.SmartRemindersWorker
 import dagger.hilt.android.HiltAndroidApp
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -27,27 +28,44 @@ class SpendWiseApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
 
+        val now = Calendar.getInstance()
+
+        // Calculate delay to next 9 PM — this anchors all workers to fire at night
+        fun delayToNextHour(hour: Int): Long {
+            val target = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            if (!target.after(now)) target.add(Calendar.DAY_OF_MONTH, 1)
+            return target.timeInMillis - now.timeInMillis
+        }
+
         val dailyReminderRequest = PeriodicWorkRequestBuilder<DailyReminderWorker>(24, TimeUnit.HOURS)
+            .setInitialDelay(delayToNextHour(9), TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "SpendWiseDailyReminder",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.REPLACE,
             dailyReminderRequest
         )
 
         val nightlySummaryRequest = PeriodicWorkRequestBuilder<NightlySummaryWorker>(24, TimeUnit.HOURS)
+            .setInitialDelay(delayToNextHour(21), TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "SpendWiseNightlySummary",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.REPLACE,
             nightlySummaryRequest
         )
 
         val smartRemindersRequest = PeriodicWorkRequestBuilder<SmartRemindersWorker>(24, TimeUnit.HOURS)
+            .setInitialDelay(delayToNextHour(21), TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "SpendWiseSmartReminders",
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.REPLACE,
             smartRemindersRequest
         )
     }
