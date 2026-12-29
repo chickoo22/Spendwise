@@ -809,7 +809,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/dhanasetu_app"))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/dhanaasetu"))
                                     try { context.startActivity(intent) } catch (_: Exception) {}
                                 }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -827,7 +827,7 @@ fun SettingsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Instagram", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text("@dhanasetu_app", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("@dhanaasetu", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
                         }
@@ -840,7 +840,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/@dhanasetu"))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/@dhanasetufinancetracker"))
                                     try { context.startActivity(intent) } catch (_: Exception) {}
                                 }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -858,7 +858,7 @@ fun SettingsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("YouTube", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text("@dhanasetu", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("@dhanasetufinancetracker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
                         }
@@ -871,7 +871,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://facebook.com/dhanasetuapp"))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://facebook.com/Dhanasetu"))
                                     try { context.startActivity(intent) } catch (_: Exception) {}
                                 }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -889,7 +889,7 @@ fun SettingsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Facebook", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                Text("@dhanasetuapp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("@Dhanasetu", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.outline)
                         }
