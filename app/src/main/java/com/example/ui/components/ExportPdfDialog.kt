@@ -3,7 +3,6 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,18 +17,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.ExpenseEntity
 import com.example.data.model.Currency
 import com.example.util.PdfExporter
-import java.io.FileOutputStream
 import java.util.Calendar
 import java.util.Locale
 
@@ -44,9 +40,22 @@ fun ExportPdfDialog(
     formatCurrency: (Double) -> String
 ) {
     val context = LocalContext.current
-    var scopeSelection by remember { mutableIntStateOf(0) } // 0: All Transactions, 1: Selected Month
+    var scopeSelection by remember { mutableIntStateOf(0) } // 0: All, 1: Selected Month, 2: Custom Month/Year
+    var customYear by remember { mutableIntStateOf(selectedYear) }
+    var customMonth by remember { mutableIntStateOf(selectedMonth) }
+
+    val monthNames = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+    val distinctYears = remember(allExpenses) {
+        val years = allExpenses.map {
+            val c = Calendar.getInstance().apply { timeInMillis = it.timestamp }
+            c.get(Calendar.YEAR)
+        }.toSet().sorted()
+        if (years.isEmpty()) listOf(selectedYear) else years
+    }
 
     val monthCal = remember { Calendar.getInstance() }
+
     val currentMonthExpenses = remember(allExpenses, selectedYear, selectedMonth) {
         allExpenses.filter { item ->
             monthCal.timeInMillis = item.timestamp
@@ -54,14 +63,30 @@ fun ExportPdfDialog(
         }
     }
 
-    val targetExpenses = if (scopeSelection == 0) allExpenses else currentMonthExpenses
-    val totalAmount = targetExpenses.sumOf { it.amount }
+    val customMonthExpenses = remember(allExpenses, customYear, customMonth) {
+        allExpenses.filter { item ->
+            monthCal.timeInMillis = item.timestamp
+            monthCal.get(Calendar.YEAR) == customYear && monthCal.get(Calendar.MONTH) == customMonth
+        }
+    }
+
+    val targetExpenses = when (scopeSelection) {
+        0 -> allExpenses
+        1 -> currentMonthExpenses
+        else -> customMonthExpenses
+    }
+
+    val activeReportTitle = when (scopeSelection) {
+        0 -> "All Transactions"
+        1 -> monthTitle
+        else -> "${monthNames.getOrElse(customMonth) { "Month" }} $customYear"
+    }
 
     val createDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
         if (uri != null) {
-            val pdfFile = PdfExporter.generatePdfReport(context, targetExpenses, currentCurrency.symbol, monthTitle)
+            val pdfFile = PdfExporter.generatePdfReport(context, targetExpenses, currentCurrency.symbol, activeReportTitle)
             if (pdfFile != null) {
                 try {
                     context.contentResolver.openOutputStream(uri)?.use { outputStream ->
@@ -153,6 +178,7 @@ fun ExportPdfDialog(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // Option 0: All Transactions
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -184,6 +210,7 @@ fun ExportPdfDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // Option 1: Selected Month
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -206,14 +233,120 @@ fun ExportPdfDialog(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${currentMonthExpenses.size} entries • ${formatCurrency(totalAmount)}",
+                            text = "${currentMonthExpenses.size} entries • ${formatCurrency(currentMonthExpenses.sumOf { it.amount })}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Option 2: Custom Month / Year
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { scopeSelection = 2 }
+                        .background(if (scopeSelection == 2) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = scopeSelection == 2,
+                        onClick = { scopeSelection = 2 }
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Custom Month / Year",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${monthNames.getOrElse(customMonth) { "" }} $customYear • ${formatCurrency(customMonthExpenses.sumOf { it.amount })}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (scopeSelection == 2) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Choose Month & Year",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+
+                            var monthExpanded by remember { mutableStateOf(false) }
+                            var yearExpanded by remember { mutableStateOf(false) }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1.2f)) {
+                                    OutlinedButton(
+                                        onClick = { monthExpanded = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(monthNames.getOrElse(customMonth) { "Month" }, maxLines = 1)
+                                    }
+                                    DropdownMenu(
+                                        expanded = monthExpanded,
+                                        onDismissRequest = { monthExpanded = false }
+                                    ) {
+                                        monthNames.forEachIndexed { index, name ->
+                                            DropdownMenuItem(
+                                                text = { Text(name) },
+                                                onClick = {
+                                                    customMonth = index
+                                                    monthExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Box(modifier = Modifier.weight(0.8f)) {
+                                    OutlinedButton(
+                                        onClick = { yearExpanded = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(customYear.toString(), maxLines = 1)
+                                    }
+                                    DropdownMenu(
+                                        expanded = yearExpanded,
+                                        onDismissRequest = { yearExpanded = false }
+                                    ) {
+                                        distinctYears.forEach { yr ->
+                                            DropdownMenuItem(
+                                                text = { Text(yr.toString()) },
+                                                onClick = {
+                                                    customYear = yr
+                                                    yearExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -221,7 +354,7 @@ fun ExportPdfDialog(
                 ) {
                     OutlinedButton(
                         onClick = {
-                            val pdfFile = PdfExporter.generatePdfReport(context, targetExpenses, currentCurrency.symbol, monthTitle)
+                            val pdfFile = PdfExporter.generatePdfReport(context, targetExpenses, currentCurrency.symbol, activeReportTitle)
                             if (pdfFile != null) {
                                 PdfExporter.sharePdfFile(context, pdfFile, "DhanaSetu Financial Report")
                                 onDismiss()
@@ -241,7 +374,11 @@ fun ExportPdfDialog(
 
                     Button(
                         onClick = {
-                            val defaultName = if (scopeSelection == 0) "DhanaSetu_All_Report.pdf" else "DhanaSetu_Report_${monthTitle.replace(" ", "_")}.pdf"
+                            val defaultName = when (scopeSelection) {
+                                0 -> "DhanaSetu_All_Report.pdf"
+                                1 -> "DhanaSetu_Report_${monthTitle.replace(" ", "_")}.pdf"
+                                else -> "DhanaSetu_Report_${monthNames.getOrElse(customMonth) { "" }}_$customYear.pdf"
+                            }
                             createDocLauncher.launch(defaultName)
                         },
                         modifier = Modifier

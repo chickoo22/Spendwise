@@ -68,6 +68,23 @@ class PaymentNotificationService : NotificationListenerService() {
         Regex("""(?i)\bclaim\b""")
     )
 
+    // Cumulative monthly summary / bill statement blocker patterns
+    private val cumulativeSummaryPatterns = listOf(
+        Regex("""(?i)\bspent this month\b"""),
+        Regex("""(?i)\bspends? this month\b"""),
+        Regex("""(?i)\btotal spends?\b"""),
+        Regex("""(?i)\btotal spend so far\b"""),
+        Regex("""(?i)\bspends? so far\b"""),
+        Regex("""(?i)\bmonthly spends?\b"""),
+        Regex("""(?i)\bstatement summary\b"""),
+        Regex("""(?i)\bstatement for\b"""),
+        Regex("""(?i)\bcard statement\b"""),
+        Regex("""(?i)\bbilling cycle\b"""),
+        Regex("""(?i)\btotal due\b"""),
+        Regex("""(?i)\bminimum due\b"""),
+        Regex("""(?i)\bdue date\b""")
+    )
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val extras = sbn.notification.extras
         val title = extras.getString(Notification.EXTRA_TITLE).orEmpty()
@@ -81,8 +98,9 @@ class PaymentNotificationService : NotificationListenerService() {
 
         if (fullText.isBlank()) return
 
-        // Reject promotional notifications, cashbacks, and rewards immediately
+        // Reject promotional notifications, cashbacks, and cumulative monthly summaries immediately
         if (promotionalPatterns.any { it.containsMatchIn(fullText) }) return
+        if (cumulativeSummaryPatterns.any { it.containsMatchIn(fullText) }) return
 
         val isExpense = expenseActionPatterns.any { it.containsMatchIn(fullText) }
         val isIncome = incomePatterns.any { it.containsMatchIn(fullText) }
@@ -105,7 +123,7 @@ class PaymentNotificationService : NotificationListenerService() {
                 parsedTitle = parsed.title,
                 parsedAmount = parsed.amount,
                 currencySymbol = currencySymbol,
-                isIncome = parsed.isIncome || isIncome
+                isIncome = parsed.isIncome
             )
         }
     }

@@ -20,7 +20,7 @@ object SmartExpenseParser {
         """(?i)(?:₹|rs\.?|inr|\$|usd|€|eur|£|gbp)\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
     )
     private val actionAmountPattern = Regex(
-        """(?i)\b(?:paid|spent|debited|charged|payment(?:\s+of)?|amount|transferred?|sent|withdrawn|deducted)\b\s*(?:is|:|of|by)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
+        """(?i)\b(?:paid|spent|debited|charged|payment(?:\s+of)?|amount|transferred?|sent|withdrawn|deducted|used)\b\s*(?:is|:|of|by)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
     )
     private val colonAmountPattern = Regex(
         """(?i)\b(?:amount|total|txn(?:\s+amount)?|transaction(?:\s+amount)?|payment)\s*(?:is\s*|[:=])\s*([0-9][0-9,]*(?:\.\d{1,2})?)"""
@@ -32,7 +32,20 @@ object SmartExpenseParser {
         """(?i)\s+(?:via|using|on|ref(?:erence)?|txn(?:\s*id)?|transaction|upi(?:\s*id)?|from|avl\.?\s*bal).*"""
     )
 
-    private val incomePatterns = listOf(
+    private val expensePatterns = listOf(
+        Regex("""(?i)\bpaid\b"""),
+        Regex("""(?i)\bspent\b"""),
+        Regex("""(?i)\bdebited\b"""),
+        Regex("""(?i)\bcharged\b"""),
+        Regex("""(?i)\bdeducted\b"""),
+        Regex("""(?i)\bused\b"""),
+        Regex("""(?i)\bwithdrawn\b"""),
+        Regex("""(?i)\bpayment to\b"""),
+        Regex("""(?i)\bpaid to\b"""),
+        Regex("""(?i)\bpaid for\b""")
+    )
+
+    private val explicitIncomePatterns = listOf(
         Regex("""(?i)\bcredited to your\b"""),
         Regex("""(?i)\bhas been credited\b"""),
         Regex("""(?i)\bsuccessfully credited\b"""),
@@ -41,8 +54,11 @@ object SmartExpenseParser {
         Regex("""(?i)\breceived from\b"""),
         Regex("""(?i)\brefund\b"""),
         Regex("""(?i)\bcashback\b"""),
-        Regex("""(?i)\badded to your\b"""),
-        Regex("""(?i)\breversal\b"""),
+        Regex("""(?i)\breversal\b""")
+    )
+
+    private val incomePatterns = explicitIncomePatterns + listOf(
+        Regex("""(?i)\badded to your\b""")
     )
 
     private val categoryKeywords = mapOf(
@@ -63,8 +79,16 @@ object SmartExpenseParser {
         val normalized = text.replace('\u00A0', ' ').trim()
         val lower = normalized.lowercase(Locale.ROOT)
         val amount = extractAmount(normalized)
-        
-        val isIncome = incomePatterns.any { it.containsMatchIn(lower) }
+
+        val hasExpenseAction = expensePatterns.any { it.containsMatchIn(lower) }
+        val hasExplicitIncome = explicitIncomePatterns.any { it.containsMatchIn(lower) }
+
+        val isIncome = if (hasExpenseAction && !hasExplicitIncome) {
+            false
+        } else {
+            incomePatterns.any { it.containsMatchIn(lower) }
+        }
+
         val category = if (isIncome) {
             availableCategories.find { Category.incomeCategories.any { inc -> inc.id == it.id } }
                 ?: Category.incomeCategories.first()
@@ -108,6 +132,7 @@ object SmartExpenseParser {
     }
 
     private fun detectPaymentMethod(lower: String): String = when {
+        "amazon pay" in lower || "amazon wallet" in lower || "wallet" in lower -> "Wallet"
         "upi" in lower || "gpay" in lower || "google pay" in lower || "phonepe" in lower || "paytm" in lower -> "UPI"
         "card" in lower || "credit card" in lower || "debit card" in lower -> "Card"
         "cash" in lower -> "Cash"
@@ -117,13 +142,18 @@ object SmartExpenseParser {
 
     private fun findCategory(lower: String, categories: List<Category>): Category {
         val bestMatch = categories.maxByOrNull { category ->
-            val builtInMatches = categoryKeywords[category.id].orEmpty().count { keyword -> keyword in lower }
-            val customNameMatch = if (category.isCustom && category.name.lowercase(Locale.ROOT) in lower) 1 else 0
+            val keywords = categoryKeywords[category.id].orEmpty()
+            val builtInMatches = keywords.count { keyword ->
+                Regex("""\b${Regex.escape(keyword)}\b""").containsMatchIn(lower)
+            }
+            val customNameMatch = if (category.isCustom && Regex("""\b${Regex.escape(category.name.lowercase(Locale.ROOT))}\b""").containsMatchIn(lower)) 1 else 0
             builtInMatches + customNameMatch
         }
         val hasMatch = bestMatch?.let { category ->
-            categoryKeywords[category.id].orEmpty().any { it in lower } ||
-                (category.isCustom && category.name.lowercase(Locale.ROOT) in lower)
+            val keywords = categoryKeywords[category.id].orEmpty()
+            keywords.any { keyword ->
+                Regex("""\b${Regex.escape(keyword)}\b""").containsMatchIn(lower)
+            } || (category.isCustom && Regex("""\b${Regex.escape(category.name.lowercase(Locale.ROOT))}\b""").containsMatchIn(lower))
         } == true
         return if (hasMatch) bestMatch!! else categories.firstOrNull() ?: Category.defaultCategories.first()
     }

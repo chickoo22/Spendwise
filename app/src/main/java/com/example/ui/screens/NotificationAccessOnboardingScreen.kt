@@ -43,6 +43,7 @@ fun NotificationAccessOnboardingScreen(
                         onClick = {
                             val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                             context.startActivity(intent)
+                            onContinue()
                         },
                         modifier = Modifier
                             .fillMaxWidth()

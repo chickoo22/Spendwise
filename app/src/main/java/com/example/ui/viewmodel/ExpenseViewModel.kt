@@ -83,7 +83,7 @@ abstract class ExpenseViewModel(
     )
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 repository.processDueRecurringExpenses()
             } catch (_: Exception) { }

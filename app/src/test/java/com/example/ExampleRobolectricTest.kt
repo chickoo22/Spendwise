@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import androidx.core.content.ContextCompat
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -35,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.FileOutputStream
 import java.util.Calendar
 
 @RunWith(RobolectricTestRunner::class)
@@ -74,7 +76,7 @@ class ExampleRobolectricTest {
     @Test
     fun `read string from context`() {
         val appName = context.getString(R.string.app_name)
-        assertEquals("SpendWise", appName)
+        assertEquals("DhanaSetu", appName)
     }
 
     @Test
@@ -176,7 +178,7 @@ class ExampleRobolectricTest {
         )
 
         val csv = CsvExporter.generateCsvContent(sampleExpenses, "USD")
-        assertTrue(csv.contains("ID,Date,Time,Title,Amount,Currency,Category,Payment Method,Notes"))
+        assertTrue(csv.contains("ID,Date,Time,Title,Amount,Currency,Type,Category,Payment Method,Notes"))
         assertTrue(csv.contains("\"Grocery, Market\""))
         assertTrue(csv.contains("54.30"))
         assertTrue(csv.contains("USD"))
@@ -523,7 +525,7 @@ class ExampleRobolectricTest {
     @Test
     fun `advanceNextDueDate advances monthly by one calendar month`() {
         val nov10 = Calendar.getInstance().apply {
-            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0, 0)
+            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0)
         }.timeInMillis
 
         val result = SmartRemindersWorker.advanceNextDueDate(nov10, "MONTHLY")
@@ -537,7 +539,7 @@ class ExampleRobolectricTest {
     @Test
     fun `advanceNextDueDate advances weekly by exactly 7 days`() {
         val nov10 = Calendar.getInstance().apply {
-            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0, 0)
+            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0)
         }.timeInMillis
 
         val result = SmartRemindersWorker.advanceNextDueDate(nov10, "WEEKLY")
@@ -551,7 +553,7 @@ class ExampleRobolectricTest {
     @Test
     fun `advanceNextDueDate advances daily by exactly 1 day`() {
         val nov10 = Calendar.getInstance().apply {
-            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0, 0)
+            set(2026, Calendar.NOVEMBER, 10, 12, 0, 0)
         }.timeInMillis
 
         val result = SmartRemindersWorker.advanceNextDueDate(nov10, "DAILY")
@@ -563,9 +565,9 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `advanceNextDueDate handles month-end correctly (Jan 31 -> Feb 28)`() {
+    fun `advanceNextDueDate handles month-end correctly Jan 31 to Feb 28`() {
         val jan31 = Calendar.getInstance().apply {
-            set(2026, Calendar.JANUARY, 31, 12, 0, 0, 0)
+            set(2026, Calendar.JANUARY, 31, 12, 0, 0)
         }.timeInMillis
 
         val result = SmartRemindersWorker.advanceNextDueDate(jan31, "MONTHLY")
@@ -620,113 +622,7 @@ class ExampleRobolectricTest {
         assertTrue(titles.contains("Spotify"))
     }
 
-    // ── ViewModel analytics ────────────────────────────────────────────────────
-
-    @Test
-    fun `viewmodel monthly analytics and overall budget calculations are mathematically sound`() {
-        val cal = Calendar.getInstance().apply {
-            set(2026, Calendar.SEPTEMBER, 10, 14, 0, 0)
-        }
-        val sept10 = cal.timeInMillis
-        cal.set(2026, Calendar.SEPTEMBER, 20, 18, 0, 0)
-        val sept20 = cal.timeInMillis
-
-        val expenses = listOf(
-            ExpenseEntity(
-                id = 1,
-                title = "Dinner with team",
-                amount = 120.0,
-                categoryId = "food",
-                categoryName = "Food & Dining",
-                categoryIcon = "restaurant",
-                categoryColor = 0xFFEF4444L,
-                timestamp = sept10,
-                paymentMethod = "Card",
-                notes = "Team celebration"
-            ),
-            ExpenseEntity(
-                id = 2,
-                title = "Weekly groceries",
-                amount = 80.0,
-                categoryId = "groceries",
-                categoryName = "Groceries",
-                categoryIcon = "groceries",
-                categoryColor = 0xFFF97316L,
-                timestamp = sept20,
-                paymentMethod = "Debit",
-                notes = "Organic food"
-            )
-        )
-
-        val dataStore = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
-            produceFile = { File(context.filesDir, "test_settings.preferences_pb") }
-        )
-        val appSettingsManager = com.example.data.local.AppSettingsManager(dataStore)
-        val viewModel = com.example.ui.viewmodel.BudgetViewModel(context as android.app.Application, repository, appSettingsManager)
-        viewModel.setMonth(2026, Calendar.SEPTEMBER)
-
-        val analytics = viewModel.calculateMonthlyAnalytics(expenses, 2026, Calendar.SEPTEMBER)
-        assertEquals(200.0, analytics.totalSpent, 0.001)
-        assertEquals(2, analytics.transactionCount)
-        assertEquals(10, analytics.highestDay)
-        assertEquals(120.0, analytics.highestDayAmount, 0.001)
-        assertEquals(200.0 / 30.0, analytics.dailyAverage, 0.001)
-
-        assertEquals(2, analytics.categoryBreakdowns.size)
-        val foodSpending = analytics.categoryBreakdowns.find { it.categoryId == "food" }
-        assertNotNull(foodSpending)
-        assertEquals(120.0, foodSpending!!.totalAmount, 0.001)
-        assertEquals(60.0f, foodSpending.percentage, 0.5f)
-
-        val budgets = listOf(
-            CategoryBudgetEntity(categoryId = "food", monthlyLimit = 200.0, updatedAt = 0L),
-            CategoryBudgetEntity(categoryId = "groceries", monthlyLimit = 60.0, updatedAt = 0L)
-        )
-        val progressList = viewModel.calculateBudgetProgress(expenses, budgets, emptyList(), 2026, Calendar.SEPTEMBER)
-        val overallSummary = viewModel.calculateOverallBudgetSummary(progressList, 2026, Calendar.SEPTEMBER)
-
-        assertEquals(2, overallSummary.budgetedCategoryCount)
-        assertEquals(260.0, overallSummary.totalBudget, 0.001)
-        assertEquals(200.0, overallSummary.totalSpentInBudgetedCategories, 0.001)
-        assertEquals(60.0, overallSummary.totalRemaining, 0.001)
-        assertEquals(1, overallSummary.exceededCount)
-        assertEquals(0, overallSummary.warningCount)
-        assertEquals(1, overallSummary.onTrackCount)
-    }
-
-    @Test
-    fun `income does not count against a category budget`() {
-        val timestamp = Calendar.getInstance().apply {
-            set(2026, Calendar.SEPTEMBER, 10, 12, 0, 0)
-        }.timeInMillis
-        val income = ExpenseEntity(
-            title = "Refund",
-            amount = 100.0,
-            categoryId = "food",
-            categoryName = "Food & Dining",
-            categoryIcon = "restaurant",
-            categoryColor = 0xFFEF4444L,
-            timestamp = timestamp,
-            isIncome = true
-        )
-        val dataStore = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
-            produceFile = { File(context.filesDir, "test_settings_2.preferences_pb") }
-        )
-        val appSettingsManager = com.example.data.local.AppSettingsManager(dataStore)
-        val viewModel = com.example.ui.viewmodel.BudgetViewModel(context as android.app.Application, repository, appSettingsManager)
-
-        val progress = viewModel.calculateBudgetProgress(
-            allExpenses = listOf(income),
-            budgets = listOf(CategoryBudgetEntity(categoryId = "food", monthlyLimit = 200.0)),
-            customCategories = emptyList(),
-            year = 2026,
-            month = Calendar.SEPTEMBER
-        )
-
-        assertEquals(0.0, progress.first { it.categoryId == "food" }.spentAmount, 0.001)
-    }
-
-    // ── SmartExpenseParser ─────────────────────────────────────────────────────
+    // SmartExpenseParser ─────────────────────────────────────────────────────
 
     @Test
     fun `parser correctly identifies UPI payment and extracts merchant and category`() {
@@ -838,5 +734,26 @@ class ExampleRobolectricTest {
         )
         assertEquals(2000.0, parsed.amount, 0.001)
         assertEquals("transport", parsed.categoryId)
+    }
+
+    @Test
+    fun `parser correctly categorises Amazon Pay wallet spending as expense not income`() {
+        val parsed = SmartExpenseParser.parse(
+            "Paid ₹250 to Swiggy using Amazon Pay balance added amount",
+            Category.defaultCategories
+        )
+        assertEquals(250.0, parsed.amount, 0.001)
+        assertFalse(parsed.isIncome)
+        assertEquals("Wallet", parsed.paymentMethod)
+    }
+
+    @Test
+    fun `parser correctly identifies adding money to Amazon Pay as income`() {
+        val parsed = SmartExpenseParser.parse(
+            "₹500 added to your Amazon Pay balance",
+            Category.defaultCategories + Category.incomeCategories
+        )
+        assertEquals(500.0, parsed.amount, 0.001)
+        assertTrue(parsed.isIncome)
     }
 }

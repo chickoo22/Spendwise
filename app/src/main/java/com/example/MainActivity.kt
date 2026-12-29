@@ -244,6 +244,7 @@ sealed class Route(val route: String) {
     object Analytics : Route("analytics")
     object Transactions : Route("transactions")
     object Settings : Route("settings")
+    object Goals : Route("goals")
 }
 
 @Composable
@@ -313,10 +314,6 @@ fun SpendWiseApp() {
                         
                         HomeScreen(
                             uiState = uiState,
-                            searchQuery = uiState.searchQuery,
-                            selectedCategoryFilter = uiState.selectedCategoryFilter,
-                            onSearchQueryChange = { homeViewModel.setSearchQuery(it) },
-                            onCategoryFilterChange = { homeViewModel.setCategoryFilter(it) },
                             onPreviousMonth = { homeViewModel.prevMonth() },
                             onNextMonth = { homeViewModel.nextMonth() },
                             onResetCurrentMonth = { homeViewModel.resetToCurrentMonth() },
@@ -336,6 +333,13 @@ fun SpendWiseApp() {
                             onMonthlyBudgetChange = { inc, pct ->
                                 homeViewModel.setMonthlyIncome(inc)
                                 homeViewModel.setDailyAlertPercentage(pct)
+                            },
+                            onNavigateToGoals = {
+                                navController.navigate(Route.Goals.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
                             onNavigateToRecurring = {
                                 navController.navigate(Route.Settings.route) {
@@ -422,7 +426,20 @@ fun SpendWiseApp() {
                             },
                             onUpdateRecurring = { settingsViewModelNav.updateRecurringExpense(it) },
                             onDeleteRecurring = { settingsViewModelNav.deleteRecurringExpense(it) },
+                            onNavigateToGoals = {
+                                navController.navigate(Route.Goals.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             formatCurrency = { settingsViewModelNav.formatCurrency(it) }
+                        )
+                    }
+
+                    composable(Route.Goals.route) {
+                        GoalsScreen(
+                            formatCurrency = { settingsViewModel.formatCurrency(it) }
                         )
                     }
                 } // end NavHost
@@ -480,20 +497,20 @@ private fun FloatingBottomNav(
                 onClick = { onNavigate(Route.Home.route) }
             )
             NavPillItem(
-                icon = if (currentRoute == Route.Analytics.route)
-                    Icons.Filled.BarChart else Icons.Outlined.BarChart,
-                label = "Insights",
-                selected = currentRoute == Route.Analytics.route,
-                testTag = "nav_item_analytics",
-                onClick = { onNavigate(Route.Analytics.route) }
-            )
-            NavPillItem(
                 icon = if (currentRoute == Route.Transactions.route)
                     Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong,
                 label = "Activity",
                 selected = currentRoute == Route.Transactions.route,
                 testTag = "nav_item_transactions",
                 onClick = { onNavigate(Route.Transactions.route) }
+            )
+            NavPillItem(
+                icon = if (currentRoute == Route.Analytics.route)
+                    Icons.Filled.BarChart else Icons.Outlined.BarChart,
+                label = "Insights",
+                selected = currentRoute == Route.Analytics.route,
+                testTag = "nav_item_analytics",
+                onClick = { onNavigate(Route.Analytics.route) }
             )
             NavPillItem(
                 icon = if (currentRoute == Route.Settings.route)

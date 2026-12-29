@@ -17,9 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 data class HomeUiState(
@@ -32,8 +31,6 @@ data class HomeUiState(
     val selectedMonth: Int,
     val sharedParsedExpense: ParsedExpense?,
     val recurringExpenses: List<RecurringExpenseEntity>,
-    val searchQuery: String = "",
-    val selectedCategoryFilter: String? = null,
     val totalExpenseCount: Int = 0,
     val monthlyIncome: Double = 0.0,
     val dailyAlertPercentage: Int = 80
@@ -47,55 +44,52 @@ class HomeViewModel @Inject constructor(
 ) : ExpenseViewModel(application, repository, appSettingsManager) {
 
     private val _sharedParsedExpense = MutableStateFlow<ParsedExpense?>(null)
-    private val _searchQuery = MutableStateFlow("")
-    private val _selectedCategoryFilter = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(monthlyAnalytics, allExpenses, currentCurrency, customCategories) { a, e, c, cc ->
-            arrayOf(a, e, c, cc)
-        },
-        combine(selectedYear, selectedMonth, allRecurringExpenses, _sharedParsedExpense) { y, m, r, s ->
-            arrayOf(y, m, r, s)
-        },
-        combine(_searchQuery, _selectedCategoryFilter) { q, f -> Pair(q, f) },
-        combine(monthlyIncome, dailyAlertPercentage) { inc, pct -> Pair(inc, pct) }
-    ) { arr1, arr2, filters, budget ->
-
-        val allExpensesList = arr1[1] as List<ExpenseEntity>
-        val customCats = arr1[3] as List<Category>
-        val year = arr2[0] as Int
-        val month = arr2[1] as Int
-        val query = filters.first
-        val categoryFilter = filters.second
+        monthlyAnalytics,
+        allExpenses,
+        currentCurrency,
+        customCategories,
+        selectedYear,
+        selectedMonth,
+        allRecurringExpenses,
+        _sharedParsedExpense,
+        monthlyIncome,
+        dailyAlertPercentage
+    ) { arr ->
+        val analytics = arr[0] as MonthlyAnalytics
+        @Suppress("UNCHECKED_CAST")
+        val allExpensesList = arr[1] as List<ExpenseEntity>
+        val currency = arr[2] as Currency
+        @Suppress("UNCHECKED_CAST")
+        val customCats = arr[3] as List<Category>
+        val year = arr[4] as Int
+        val month = arr[5] as Int
+        @Suppress("UNCHECKED_CAST")
+        val recurring = arr[6] as List<RecurringExpenseEntity>
+        val sharedParsed = arr[7] as ParsedExpense?
+        val income = arr[8] as Double
+        val alertPct = arr[9] as Int
 
         val cal = Calendar.getInstance()
         val monthExpenses = allExpensesList.filter { expense ->
             cal.timeInMillis = expense.timestamp
             cal.get(Calendar.YEAR) == year && cal.get(Calendar.MONTH) == month
         }
-        val filteredExpenses = monthExpenses.filter { expense ->
-            val matchesQuery = query.isBlank() ||
-                expense.title.contains(query, ignoreCase = true) ||
-                expense.notes.contains(query, ignoreCase = true)
-            val matchesCategory = categoryFilter == null || expense.categoryId == categoryFilter
-            matchesQuery && matchesCategory
-        }
 
         HomeUiState(
             isLoading = false,
-            analytics = arr1[0] as MonthlyAnalytics,
-            expenses = filteredExpenses,
-            currentCurrency = arr1[2] as Currency,
+            analytics = analytics,
+            expenses = monthExpenses,
+            currentCurrency = currency,
             availableCategories = Category.defaultCategories + customCats,
             selectedYear = year,
             selectedMonth = month,
-            recurringExpenses = arr2[2] as List<RecurringExpenseEntity>,
-            sharedParsedExpense = arr2[3] as ParsedExpense?,
-            searchQuery = query,
-            selectedCategoryFilter = categoryFilter,
+            recurringExpenses = recurring,
+            sharedParsedExpense = sharedParsed,
             totalExpenseCount = monthExpenses.size,
-            monthlyIncome = budget.first,
-            dailyAlertPercentage = budget.second
+            monthlyIncome = income,
+            dailyAlertPercentage = alertPct
         )
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -112,14 +106,6 @@ class HomeViewModel @Inject constructor(
             recurringExpenses = allRecurringExpenses.value
         )
     )
-
-    fun setSearchQuery(query: String) {
-        _searchQuery.value = query
-    }
-
-    fun setCategoryFilter(categoryId: String?) {
-        _selectedCategoryFilter.value = categoryId
-    }
 
     fun onWhatsAppTextShared(text: String) {
         val categories = Category.defaultCategories + customCategories.value
