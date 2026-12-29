@@ -22,12 +22,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import android.widget.Toast
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
@@ -120,6 +124,7 @@ fun SettingsScreen(
     var showExportPdfDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showRecurringDialog by remember { mutableStateOf(false) }
+    var showSupportDialog by remember { mutableStateOf(false) }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
 
 
@@ -780,6 +785,46 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { showSupportDialog = true }
+                            .padding(16.dp)
+                            .testTag("support_dhanasetu_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE11D48).copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Favorite,
+                                contentDescription = null,
+                                tint = Color(0xFFE11D48)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Support DhanaSetu",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Tip via UPI to support ad-free, 100% private app development",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -1214,6 +1259,104 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { categoryToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showSupportDialog) {
+        var customAmountInput by remember { mutableStateOf("") }
+        var selectedAmount by remember { androidx.compose.runtime.mutableIntStateOf(49) }
+        val context = LocalContext.current
+
+        AlertDialog(
+            onDismissRequest = { showSupportDialog = false },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFE11D48))
+                    Text("Support DhanaSetu")
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(
+                        text = "DhanaSetu is 100% free, private, and ad-free. If you find the app helpful, consider contributing via UPI to support continuous development!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text("Choose Contribution Amount:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+
+                    val presets = listOf(
+                        Pair(29, "☕ Chai"),
+                        Pair(49, "☕ Coffee"),
+                        Pair(99, "🍿 Snack"),
+                        Pair(249, "🍕 Treat")
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        presets.forEach { (amt, label) ->
+                            val isSelected = selectedAmount == amt && customAmountInput.isBlank()
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        selectedAmount = amt
+                                        customAmountInput = ""
+                                    }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                    Text("₹$amt", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold, color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = customAmountInput,
+                        onValueChange = { customAmountInput = it },
+                        label = { Text("Or enter custom amount (₹)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val finalAmt = customAmountInput.toDoubleOrNull()?.toInt() ?: selectedAmount
+                        val upiUri = "upi://pay?pa=setu.dh@ptyes&pn=DhanaSetu&tn=Support%20DhanaSetu%20App&am=$finalAmt&cu=INR"
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upiUri))
+                        try {
+                            context.startActivity(Intent.createChooser(intent, "Pay via UPI"))
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "No UPI app found. UPI VPA: setu.dh@ptyes", Toast.LENGTH_LONG).show()
+                        }
+                        showSupportDialog = false
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Pay via UPI")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSupportDialog = false }) {
                     Text("Cancel")
                 }
             }
