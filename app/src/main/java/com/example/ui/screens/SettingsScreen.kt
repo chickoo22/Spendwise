@@ -138,22 +138,6 @@ fun SettingsScreen(
         ) {
             item {
                 Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Preferences, currency, and data management",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(20.dp))
-            }
-
-
-            item {
-                Text(
                     text = "Currency Preferences",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
