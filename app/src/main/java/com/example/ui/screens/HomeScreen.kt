@@ -172,23 +172,9 @@ fun HomeScreen(
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text(
-                                    text = "DhanaSetu",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "Day-to-day Expense Tracker",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -219,7 +205,7 @@ fun HomeScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                     }
 
                     // 1. Monthly Hero Summary
@@ -446,7 +432,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
-                    // Today's Transactions Header & List
+                    // Today's Transactions Header & Flattened Container
                     if (todayExpenses.isNotEmpty()) {
                         item {
                             Row(
@@ -472,29 +458,42 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                         }
 
-                        items(todayExpenses, key = { it.id }) { expense ->
-                            ExpenseItemCard(
-                                expense = expense,
-                                formatCurrency = formatCurrency,
-                                onEdit = { expenseToEdit = it },
-                                onDelete = { exp ->
-                                    onDeleteExpense(exp)
-                                    scope.launch {
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = "Transaction deleted",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            onReinsertExpense(exp)
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-
                         item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            ) {
+                                todayExpenses.forEachIndexed { index, expense ->
+                                    if (index > 0) {
+                                        androidx.compose.material3.HorizontalDivider(
+                                            modifier = Modifier.padding(start = 74.dp),
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+                                        )
+                                    }
+                                    ExpenseItemCard(
+                                        expense = expense,
+                                        formatCurrency = formatCurrency,
+                                        onEdit = { expenseToEdit = it },
+                                        onDelete = { exp ->
+                                            onDeleteExpense(exp)
+                                            scope.launch {
+                                                val result = snackbarHostState.showSnackbar(
+                                                    message = "Transaction deleted",
+                                                    actionLabel = "Undo",
+                                                    duration = SnackbarDuration.Short
+                                                )
+                                                if (result == SnackbarResult.ActionPerformed) {
+                                                    onReinsertExpense(exp)
+                                                }
+                                            }
+                                        },
+                                        isGrouped = true
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
