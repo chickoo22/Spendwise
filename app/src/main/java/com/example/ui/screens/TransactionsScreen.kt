@@ -179,7 +179,7 @@ fun TransactionsScreen(
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .testTag("transactions_add_fab")
-                    .padding(bottom = 84.dp)
+                    .padding(bottom = 104.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp),

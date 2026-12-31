@@ -554,7 +554,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = 84.dp, end = 16.dp),
+                        .padding(bottom = 104.dp, end = 16.dp),
                     contentAlignment = Alignment.BottomEnd
                 ) {
                     FloatingActionButton(
